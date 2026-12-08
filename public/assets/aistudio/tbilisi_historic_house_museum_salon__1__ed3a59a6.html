@@ -1,0 +1,2489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Historic Literary &amp; Music Salon — 3D Virtual Museum</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #07241b;
+      font-family: 'Inter', sans-serif;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    .font-serif-editorial {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+    }
+    .glass-emerald {
+      background: rgba(9, 43, 33, 0.84);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(212, 180, 117, 0.28);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .glass-plaque {
+      background: rgba(246, 242, 233, 0.92);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(196, 164, 100, 0.45);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes pulseRing {
+      0% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.85; }
+      50% { transform: translate(-50%, -50%) scale(1.12); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.85; }
+    }
+    .reticle-active {
+      animation: pulseRing 1.6s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="text-stone-100 antialiased">
+
+  <!-- WebGL Canvas Container -->
+  <div id="canvas-container" class="fixed inset-0 w-full h-full"></div>
+
+  <!-- Atmospheric Loading Overlay -->
+  <div id="loading-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#06241b] text-stone-100 transition-opacity duration-700">
+    <div class="w-12 h-12 border-2 border-amber-300/25 border-t-amber-300 rounded-full animate-spin mb-5"></div>
+    <p class="font-serif-editorial text-2xl sm:text-3xl tracking-wide text-amber-100">HISTORIC SALON &amp; ARCHIVE</p>
+    <p class="text-xs uppercase tracking-[0.26em] text-emerald-200/60 mt-2">Illuminating Vitrines &amp; Parquet Hall...</p>
+  </div>
+
+  <!-- Top-Left Audio Mute/Unmute Control (Matching Reference UI) -->
+  <div class="fixed top-4 left-4 sm:top-5 sm:left-5 z-30 flex items-center gap-2.5">
+    <button id="audio-toggle-btn" title="Toggle Ambient Salon Piano" aria-label="Toggle Ambient Salon Piano" class="w-11 h-11 rounded-full glass-emerald hover:bg-emerald-950/90 text-stone-100 flex items-center justify-center transition active:scale-95">
+      <!-- Muted icon by default -->
+      <svg id="icon-muted" class="w-5 h-5 text-stone-200" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>
+      </svg>
+      <svg id="icon-unmuted" class="w-5 h-5 text-amber-300 hidden" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+      </svg>
+    </button>
+
+    <div class="hidden md:flex items-center gap-3 px-4 py-2 rounded-full glass-emerald text-[11px] text-emerald-100/85">
+      <span class="font-serif-editorial italic text-sm text-amber-200">19th-Century Salon</span>
+      <span class="text-emerald-500/50">&bull;</span>
+      <span><kbd class="px-1.5 py-0.5 bg-black/30 rounded text-[10px] text-amber-200">WASD</kbd> Walk</span>
+      <span><kbd class="px-1.5 py-0.5 bg-black/30 rounded text-[10px] text-amber-200">Drag</kbd> Look</span>
+      <span><kbd class="px-1.5 py-0.5 bg-black/30 rounded text-[10px] text-amber-200">Click</kbd> Inspect</span>
+    </div>
+  </div>
+
+  <!-- Top-Right Magnifier Zoom / Reset View Control (Matching Reference UI) -->
+  <div class="fixed top-4 right-4 sm:top-5 sm:right-5 z-30 flex items-center gap-2">
+    <button id="zoom-toggle-btn" title="Toggle Optical Zoom" aria-label="Toggle Optical Zoom" class="w-11 h-11 rounded-full glass-emerald hover:bg-emerald-950/90 text-stone-100 flex items-center justify-center transition active:scale-95">
+      <svg id="icon-zoom-in" class="w-5 h-5 text-stone-100" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35M11 8v6M8 11h6"/>
+      </svg>
+      <svg id="icon-zoom-out" class="w-5 h-5 text-amber-300 hidden" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35M8 11h6"/>
+      </svg>
+    </button>
+    <button id="reset-view-btn" title="Return to Center of Salon" class="px-3.5 h-11 rounded-full glass-emerald hover:bg-emerald-950/90 text-xs font-medium text-amber-100 transition flex items-center gap-1.5">
+      <svg class="w-3.5 h-3.5 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+      <span class="hidden sm:inline">Center Room</span>
+    </button>
+  </div>
+
+  <!-- Hover Inspection Reticle -->
+  <div id="hover-indicator" class="pointer-events-none fixed z-20 hidden transition-opacity duration-150" style="left: 50%; top: 50%;">
+    <div class="reticle-active w-10 h-10 rounded-full border-2 border-amber-300/90 bg-amber-300/15 shadow-[0_0_20px_rgba(251,191,36,0.5)] flex items-center justify-center">
+      <div class="w-1.5 h-1.5 rounded-full bg-amber-200"></div>
+    </div>
+    <div id="hover-label" class="mt-2 -translate-x-1/2 whitespace-nowrap px-3 py-1 rounded-full glass-emerald text-amber-100 text-xs font-medium tracking-wide shadow-lg">
+      Inspect Exhibit
+    </div>
+  </div>
+
+  <!-- Mobile Touch Walk D-Pad -->
+  <div id="mobile-dpad" class="fixed bottom-24 left-4 z-20 sm:hidden flex flex-col items-center gap-1 opacity-90">
+    <button data-dir="forward" class="dpad-btn w-11 h-11 rounded-full glass-emerald text-amber-100 flex items-center justify-center active:scale-95">▲</button>
+    <div class="flex items-center gap-1">
+      <button data-dir="left" class="dpad-btn w-11 h-11 rounded-full glass-emerald text-amber-100 flex items-center justify-center active:scale-95">◀</button>
+      <button data-dir="backward" class="dpad-btn w-11 h-11 rounded-full glass-emerald text-amber-100 flex items-center justify-center active:scale-95">▼</button>
+      <button data-dir="right" class="dpad-btn w-11 h-11 rounded-full glass-emerald text-amber-100 flex items-center justify-center active:scale-95">▶</button>
+    </div>
+  </div>
+
+  <!-- Curatorial Museum Plaque Drawer -->
+  <aside id="exhibit-drawer" class="fixed top-20 right-4 bottom-24 sm:top-20 sm:right-5 sm:bottom-24 z-30 w-[calc(100vw-2rem)] sm:w-[390px] glass-plaque text-stone-900 rounded-3xl p-6 sm:p-7 flex flex-col justify-between translate-x-[120%] opacity-0 pointer-events-none transition-all duration-500 ease-out">
+    <div class="overflow-y-auto pr-1 no-scrollbar">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <span id="drawer-category" class="px-3 py-1 rounded-full bg-emerald-950/10 text-emerald-950 text-[10px] font-semibold uppercase tracking-[0.2em]">
+          Salon Collection
+        </span>
+        <span id="drawer-index" class="text-xs font-semibold text-stone-500">01 / 06</span>
+      </div>
+
+      <h2 id="drawer-title" class="font-serif-editorial text-3xl sm:text-4xl font-bold text-stone-900 leading-[1.12]">
+        Weinbach Grand Piano
+      </h2>
+
+      <div class="mt-3 pb-4 border-b border-stone-900/10 space-y-1">
+        <p id="drawer-artist" class="text-sm font-semibold text-emerald-950">Late 19th-Century European Salon</p>
+        <p id="drawer-meta" class="text-xs text-stone-600">Polished Mahogany &bull; Ivory &amp; Ebony Keys</p>
+      </div>
+
+      <div class="mt-4">
+        <h3 class="text-[10px] font-semibold uppercase tracking-[0.2em] text-stone-400 mb-2">Historical Note</h3>
+        <p id="drawer-description" class="text-sm leading-relaxed text-stone-700 font-normal">
+          Description goes here.
+        </p>
+      </div>
+    </div>
+
+    <div class="pt-4 mt-4 border-t border-stone-900/10 flex items-center gap-2.5">
+      <button id="drawer-prev-btn" class="p-3 rounded-2xl bg-stone-900/5 hover:bg-stone-900/10 text-stone-800 transition" title="Previous Exhibit">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+      </button>
+      <button id="close-drawer-btn" class="flex-1 py-3 px-4 rounded-2xl bg-[#0b3d2e] hover:bg-[#082d22] text-amber-50 text-xs font-semibold uppercase tracking-[0.15em] transition shadow-md">
+        Close Plaque
+      </button>
+      <button id="drawer-next-btn" class="p-3 rounded-2xl bg-stone-900/5 hover:bg-stone-900/10 text-stone-800 transition" title="Next Exhibit">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Bottom Guided Tour Navigation Bar -->
+  <nav aria-label="Salon Tour Navigation" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[calc(100vw-1.5rem)] max-w-4xl">
+    <div class="glass-emerald rounded-2xl p-2 sm:px-3 sm:py-2 flex items-center justify-between gap-2">
+      <button id="prev-exhibit-btn" class="flex items-center gap-1 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-stone-100 text-xs font-medium transition shrink-0">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        <span class="hidden md:inline">Prev</span>
+      </button>
+
+      <div id="exhibit-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar px-1 py-0.5">
+        <!-- Populated dynamically -->
+      </div>
+
+      <button id="next-exhibit-btn" class="flex items-center gap-1 px-3 py-2 rounded-xl bg-amber-300/90 hover:bg-amber-200 text-emerald-950 text-xs font-semibold transition shrink-0">
+        <span class="hidden md:inline">Next</span>
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Three.js Module Script -->
+  <script type="module">
+    import * as THREE from 'https://esm.sh/three@0.160.0';
+
+    // =========================================================================
+    // 1. SALON EXHIBITS & CAMERA VIEWPOINTS (MATCHING ALL 4 REFERENCE ANGLES)
+    // =========================================================================
+    const EXHIBITS = [
+      {
+        id: 'weinbach-piano',
+        indexLabel: '01',
+        shortTitle: 'I. Weinbach Piano',
+        title: 'Weinbach Grand Piano & Floral Vase',
+        artist: 'Musical Salon Centerpiece',
+        year: 'c. 1895',
+        medium: 'Polished Mahogany, Brass Pedals & Crystal Vase',
+        category: 'Musical Instrument',
+        description: 'Positioned at the left of the emerald salon wall, this polished mahogany Weinbach baby grand piano features an open lid propped on its mahogany stick, full 88-key ivory and ebony keyboard, matching leather bench, and a cut-glass vase of white and cream garden roses.',
+        cameraPos: new THREE.Vector3(-2.55, 1.82, 1.25),
+        cameraTarget: new THREE.Vector3(-3.45, 1.22, -4.25),
+      },
+      {
+        id: 'porcelain-vitrine',
+        indexLabel: '02',
+        shortTitle: 'II. Porcelain Vitrine',
+        title: 'Recessed Porcelain & Tea Service Vitrine',
+        artist: 'Decorative Arts Niche',
+        year: '19th Century',
+        medium: 'Hand-Painted Blue-and-White Porcelain & Lace',
+        category: 'Recessed Wall Vitrine',
+        description: 'Built directly into the deep emerald wall and illuminated by warm overhead tungsten spots, this vertical glass niche showcases cobalt-and-gold decorative wall plates alongside a fine white porcelain teapot, sugar bowl, and cups resting on embroidered lace.',
+        cameraPos: new THREE.Vector3(-1.1, 1.88, -0.55),
+        cameraTarget: new THREE.Vector3(-1.375, 1.85, -4.85),
+      },
+      {
+        id: 'historical-mural',
+        indexLabel: '03',
+        shortTitle: 'III. Street Mural & Seating',
+        title: '19th-Century Tbilisi Street Chronicle & Rococo Salon Group',
+        artist: 'Historical Archive & Seating Ensemble',
+        year: '1880s–1910s',
+        medium: 'Teal Typography Panel, Sepia Architectural Print & Louis XV Chairs',
+        category: 'Wall Installation & Furniture',
+        description: 'A monumental two-part graphic wall installation pairing a teal poetic index with a sepia architectural view of historic 19th-century facades. Below it stands a carved round table draped in patterned Caucasian tapestry, crowned with an urn of autumn marigolds and flanked by two cream-and-sage Aubusson floral Rococo armchairs.',
+        cameraPos: new THREE.Vector3(1.15, 1.82, 1.15),
+        cameraTarget: new THREE.Vector3(1.25, 1.62, -4.85),
+      },
+      {
+        id: 'artifacts-vitrine',
+        indexLabel: '04',
+        shortTitle: 'IV. Miniatures Vitrine',
+        title: 'Right Recessed Vitrine of Portraits & Manuscripts',
+        artist: 'Personal Memorabilia Niche',
+        year: 'Late 19th Century',
+        medium: 'Gilt Miniature Frames, Porcelain & Open Manuscript',
+        category: 'Recessed Wall Vitrine',
+        description: 'Flanking the right edge of the emerald wall, this illuminated vertical vitrine preserves intimate gilt-framed miniature portraits, a painted porcelain charger, an open handwritten ledger, and heirloom vessels.',
+        cameraPos: new THREE.Vector3(3.45, 1.88, -0.45),
+        cameraTarget: new THREE.Vector3(3.875, 1.85, -4.85),
+      },
+      {
+        id: 'gallery-wall',
+        indexLabel: '05',
+        shortTitle: 'V. Salon Gallery Wall',
+        title: 'Two-Tone Charcoal & Olive Portrait Salon Wall',
+        artist: 'Literary & Artistic Circle',
+        year: '19th Century',
+        medium: '14 Framed Portraits, Miniatures, Manuscripts & Kerosene Lamp',
+        category: 'Gallery Wall & Corner Seating',
+        description: 'Divided horizontally into an upper charcoal-black gallery field and an olive-moss wainscot, the gallery wall displays fourteen salon-hung portraits, oval miniatures, and framed manuscript sheets above a carved Rococo floral settee, matching Louis XV armchairs, and a brass kerosene lamp on a golden-ochre draped table.',
+        cameraPos: new THREE.Vector3(-0.65, 1.82, -0.55),
+        cameraTarget: new THREE.Vector3(-5.85, 1.92, -0.65),
+      },
+      {
+        id: 'brass-samovar',
+        indexLabel: '06',
+        shortTitle: 'VI. Samovar & Shuttered Window',
+        title: 'Carved Ebony Console Table, Brass Samovar & Shuttered Window',
+        artist: 'Hospitality & Daylight Alcove',
+        year: 'c. 1890',
+        medium: 'Hammered Brass Samovar, Carved Dark Walnut Table & White Shutters',
+        category: 'Window Wall Ensemble',
+        description: 'Set before the deep recessed tall window with white painted wooden shutters casting cool natural daylight across the geometric parquet floor, an intricately carved dark ebony-walnut cabriole console table holds a gleaming brass samovar, tray, and matching drip bowl beside the dark-emerald archival typography poster.',
+        cameraPos: new THREE.Vector3(0.15, 1.82, 0.95),
+        cameraTarget: new THREE.Vector3(-2.65, 1.65, 4.95),
+      },
+      {
+        id: 'window-poster',
+        indexLabel: '07',
+        shortTitle: 'VII. Archival Typography Poster',
+        title: 'Monumental Dark-Emerald Literary & Historical Chronicle Poster',
+        artist: 'Window Wall Archive',
+        year: '19th Century',
+        medium: 'Multi-Column Gilt-Line Typography on Deep Emerald Panel',
+        category: 'Archival Wall Installation',
+        description: 'Mounted beside the tall shuttered window on the south-east wall, this large dark-emerald archival poster presents multi-column literary chronologies, historical dates, and curatorial essays in fine warm-cream typography.',
+        cameraPos: new THREE.Vector3(-0.35, 1.85, 1.15),
+        cameraTarget: new THREE.Vector3(-4.85, 2.15, 5.15),
+      }
+    ];
+
+    // =========================================================================
+    // 2. PROCEDURAL HIGH-RES TEXTURES (PARQUET, MURAL, AUBUSSON TAPESTRY, POSTERS)
+    // =========================================================================
+
+    // Ornate Geometric Honey-Oak & Walnut Octagonal/Quatrefoil Star Parquet Floor
+    function createOrnateParquetTexture() {
+      const size = 1024;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      // Base warm honey-oak wood tone
+      ctx.fillStyle = '#bc8b53';
+      ctx.fillRect(0, 0, size, size);
+
+      // Fine organic wood grain streaks
+      for (let y = 0; y < size; y += 2) {
+        const wave = Math.sin(y * 0.14) * 0.5 + 0.5;
+        ctx.fillStyle = y % 4 === 0
+          ? `rgba(68, 39, 15, ${0.03 + wave * 0.04})`
+          : `rgba(248, 212, 158, ${0.03 + (1 - wave) * 0.04})`;
+        ctx.fillRect(0, y, size, 1.5);
+      }
+
+      const cells = 4;
+      const step = size / cells;
+
+      for (let gx = 0; gx < cells; gx++) {
+        for (let gy = 0; gy < cells; gy++) {
+          const cx = (gx + 0.5) * step;
+          const cy = (gy + 0.5) * step;
+          const rOuter = step * 0.465;
+          const rInner = step * 0.34;
+
+          ctx.save();
+          ctx.translate(cx, cy);
+
+          // Outer Octagonal Honey Border Band
+          ctx.strokeStyle = '#472b14';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4 + Math.PI / 8;
+            const px = Math.cos(a) * rOuter;
+            const py = Math.sin(a) * rOuter;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fillStyle = '#cca066';
+          ctx.fill();
+          ctx.stroke();
+
+          // Inner Warm Amber-Walnut Octagon
+          ctx.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4 + Math.PI / 8;
+            const px = Math.cos(a) * rInner;
+            const py = Math.sin(a) * rInner;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fillStyle = '#996735';
+          ctx.fill();
+          ctx.strokeStyle = '#573418';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          // Center 4-Pointed Compass Star Inlay
+          ctx.fillStyle = '#633c1b';
+          ctx.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4;
+            const rad = i % 2 === 0 ? step * 0.165 : step * 0.055;
+            const px = Math.cos(a) * rad;
+            const py = Math.sin(a) * rad;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.restore();
+        }
+      }
+
+      // Corner Diamond Rosettes at Grid Intersections
+      for (let gx = 0; gx <= cells; gx++) {
+        for (let gy = 0; gy <= cells; gy++) {
+          const ix = gx * step;
+          const iy = gy * step;
+          ctx.save();
+          ctx.translate(ix, iy);
+          ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = '#6e4320';
+          ctx.strokeStyle = '#deb57e';
+          ctx.lineWidth = 2.5;
+          const d = step * 0.11;
+          ctx.fillRect(-d, -d, d * 2, d * 2);
+          ctx.strokeRect(-d, -d, d * 2, d * 2);
+          ctx.restore();
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(4.5, 4.5);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    // Two-Part Historical Street Mural Texture (Left Teal Typography + Right Sepia 19th-C Facade)
+    function createHistoricalMuralTexture() {
+      const w = 1600;
+      const h = 1024;
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+
+      const splitX = Math.floor(w * 0.31);
+
+      // 1. Left Third: Deep Teal-Blue Vertical Panel
+      ctx.fillStyle = '#13575d';
+      ctx.fillRect(0, 0, splitX, h);
+
+      ctx.fillStyle = 'rgba(224, 242, 241, 0.56)';
+      let ly = 135;
+      for (let line = 0; line < 46; line++) {
+        if (line % 9 === 0) ly += 14;
+        const lineLen = 90 + ((line * 37) % 150);
+        ctx.fillRect(46, ly, lineLen, 2.2);
+        ly += 13.5;
+      }
+
+      // 2. Right Two-Thirds: Sepia-Toned 19th-Century Street & Facade
+      const rightW = w - splitX;
+      const bgGrad = ctx.createLinearGradient(splitX, 0, w, h);
+      bgGrad.addColorStop(0, '#4e413e');
+      bgGrad.addColorStop(0.45, '#6b5750');
+      bgGrad.addColorStop(1, '#3b3332');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(splitX, 0, rightW, h);
+
+      ctx.fillStyle = '#26292b';
+      ctx.beginPath();
+      ctx.moveTo(splitX, 0);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(w, 260);
+      ctx.quadraticCurveTo(splitX + rightW * 0.55, 190, splitX, 290);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#8b7367';
+      ctx.beginPath();
+      ctx.moveTo(splitX + 260, 240);
+      ctx.lineTo(w - 50, 140);
+      ctx.lineTo(w - 50, 860);
+      ctx.lineTo(splitX + 260, 740);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#3f322d';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(splitX + 255, 240);
+      ctx.lineTo(w - 45, 140);
+      ctx.moveTo(splitX + 260, 495);
+      ctx.lineTo(w - 50, 480);
+      ctx.stroke();
+
+      for (let col = 0; col < 7; col++) {
+        const t = col / 6.5;
+        const wx = splitX + 310 + t * (rightW - 410);
+        const topY1 = 285 - t * 85;
+        const winW = 46 + t * 24;
+        const winH = 135 + t * 32;
+
+        ctx.fillStyle = '#2d2523';
+        ctx.fillRect(wx, topY1, winW, winH);
+        ctx.strokeStyle = '#b99f91';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(wx - 3, topY1 - 3, winW + 6, winH + 6);
+
+        const topY2 = 535 - t * 12;
+        ctx.fillStyle = '#26201e';
+        ctx.fillRect(wx, topY2, winW, winH + 25);
+        ctx.strokeRect(wx - 3, topY2 - 3, winW + 6, winH + 28);
+      }
+
+      const streetGrad = ctx.createLinearGradient(0, 720, 0, h);
+      streetGrad.addColorStop(0, '#5a4b46');
+      streetGrad.addColorStop(1, '#312b2a');
+      ctx.fillStyle = streetGrad;
+      ctx.beginPath();
+      ctx.moveTo(splitX, 740);
+      ctx.lineTo(w, 855);
+      ctx.lineTo(w, h);
+      ctx.lineTo(splitX, h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#1e2120';
+      ctx.fillRect(w - 68, 0, 68, h);
+
+      const textBlocks = [
+        { x: splitX + 45, y: 150, w: 250, rows: 7 },
+        { x: splitX + 45, y: 310, w: 250, rows: 8 },
+        { x: splitX + 340, y: 150, w: 260, rows: 6 },
+        { x: splitX + 340, y: 495, w: 260, rows: 7 },
+        { x: splitX + 640, y: 150, w: 270, rows: 7 },
+        { x: splitX + 640, y: 425, w: 270, rows: 7 },
+      ];
+
+      for (const blk of textBlocks) {
+        ctx.fillStyle = 'rgba(22, 26, 28, 0.34)';
+        ctx.fillRect(blk.x - 10, blk.y - 14, blk.w + 20, blk.rows * 15 + 24);
+
+        ctx.fillStyle = 'rgba(245, 240, 230, 0.85)';
+        ctx.fillRect(blk.x, blk.y, blk.w * 0.72, 4);
+
+        ctx.fillStyle = 'rgba(235, 230, 220, 0.65)';
+        for (let r = 1; r <= blk.rows; r++) {
+          const rw = blk.w * (0.65 + ((r * 19) % 35) / 100);
+          ctx.fillRect(blk.x, blk.y + r * 14, rw, 2.2);
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    // 1024x1024 High-Resolution Aubusson Floral Tapestry Texture + Bump Map
+    function createAubussonTapestryTextures() {
+      const size = 1024;
+      const colorCanvas = document.createElement('canvas');
+      colorCanvas.width = size;
+      colorCanvas.height = size;
+      const ctx = colorCanvas.getContext('2d');
+
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = size;
+      bumpCanvas.height = size;
+      const bctx = bumpCanvas.getContext('2d');
+
+      // Warm antique cream-ivory woven silk/linen ground
+      ctx.fillStyle = '#e3dcc9';
+      ctx.fillRect(0, 0, size, size);
+
+      bctx.fillStyle = '#808080';
+      bctx.fillRect(0, 0, size, size);
+
+      // Fine jacquard cross-weave threads
+      for (let i = 0; i < size; i += 4) {
+        ctx.fillStyle = 'rgba(135, 124, 98, 0.09)';
+        ctx.fillRect(i, 0, 1.5, size);
+        ctx.fillRect(0, i, size, 1.5);
+
+        bctx.fillStyle = i % 8 === 0 ? 'rgba(210,210,210,0.22)' : 'rgba(60,60,60,0.22)';
+        bctx.fillRect(i, 0, 2, size);
+        bctx.fillRect(0, i, size, 2);
+      }
+
+      // Ornate Rococo Cartouche Scroll Borders & Botanical Floral Bouquets
+      const step = 256;
+      for (let gx = 0; gx < 4; gx++) {
+        for (let gy = 0; gy < 4; gy++) {
+          const cx = (gx + 0.5) * step;
+          const cy = (gy + 0.5) * step;
+
+          ctx.save();
+          ctx.translate(cx, cy);
+          bctx.save();
+          bctx.translate(cx, cy);
+
+          // Delicate sage-green & gold Rococo scroll wreath
+          ctx.strokeStyle = '#738564';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 88, 72, 0, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#bfa265';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 96, 80, 0, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Lush sage botanical leaves around bouquet
+          const leafAngles = [-2.4, -1.7, -0.9, -0.2, 0.6, 1.4, 2.2, 2.9];
+          leafAngles.forEach((la, idx) => {
+            const dist = 34 + (idx % 2) * 14;
+            const lx = Math.cos(la) * dist;
+            const ly = Math.sin(la) * dist;
+            ctx.fillStyle = idx % 2 === 0 ? '#556b4c' : '#6f8563';
+            ctx.beginPath();
+            ctx.ellipse(lx, ly, 18, 7, la, 0, Math.PI * 2);
+            ctx.fill();
+
+            bctx.fillStyle = '#b8b8b8';
+            bctx.beginPath();
+            bctx.ellipse(lx, ly, 18, 7, la, 0, Math.PI * 2);
+            bctx.fill();
+          });
+
+          // Central antique cabbage rose & wildflower cluster
+          const blossoms = [
+            { x: 0, y: 0, r: 19, c1: '#a3675b', c2: '#d9b59c' },
+            { x: -24, y: -16, r: 13, c1: '#8c584f', c2: '#cfa78e' },
+            { x: 25, y: -14, r: 12, c1: '#b88b58', c2: '#ebd09e' },
+            { x: -18, y: 20, r: 11, c1: '#697d6b', c2: '#b8cbb9' },
+            { x: 20, y: 18, r: 14, c1: '#9e665a', c2: '#d9b29a' },
+          ];
+          blossoms.forEach(b => {
+            ctx.fillStyle = b.c1;
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = b.c2;
+            ctx.beginPath();
+            ctx.arc(b.x - 2, b.y - 2, b.r * 0.52, 0, Math.PI * 2);
+            ctx.fill();
+
+            bctx.fillStyle = '#dcdcdc';
+            bctx.beginPath();
+            bctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+            bctx.fill();
+          });
+
+          ctx.restore();
+          bctx.restore();
+        }
+      }
+
+      const map = new THREE.CanvasTexture(colorCanvas);
+      map.wrapS = THREE.RepeatWrapping;
+      map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(1.5, 1.5);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = 8;
+
+      const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+      bumpMap.wrapS = THREE.RepeatWrapping;
+      bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.repeat.set(1.5, 1.5);
+
+      return { map, bumpMap };
+    }
+
+    // Tapestry Shawl Texture (for the round table in front of the mural)
+    function createTapestryShawlTexture() {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#6d2e2b';
+      ctx.fillRect(0, 0, size, size);
+
+      const palette = ['#253b47', '#c59652', '#d9cbb5', '#8c3b32'];
+      for (let y = 0; y < size; y += 32) {
+        for (let x = 0; x < size; x += 32) {
+          ctx.fillStyle = palette[((x + y) / 32) % palette.length];
+          ctx.beginPath();
+          ctx.moveTo(x + 16, y + 2);
+          ctx.lineTo(x + 30, y + 16);
+          ctx.lineTo(x + 16, y + 30);
+          ctx.lineTo(x + 2, y + 16);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Porcelain Decorative Wall Plate Texture
+    function createPorcelainPlateTexture(styleIndex) {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#f4f2ec';
+      ctx.beginPath();
+      ctx.arc(128, 128, 126, 0, Math.PI * 2);
+      ctx.fill();
+
+      const rimColor = styleIndex % 2 === 0 ? '#1f3a60' : '#6b2d38';
+      ctx.strokeStyle = rimColor;
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.arc(128, 128, 110, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#c8a256';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(128, 128, 96, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        ctx.fillStyle = rimColor;
+        ctx.beginPath();
+        ctx.ellipse(128 + Math.cos(a) * 34, 128 + Math.sin(a) * 34, 16, 7, a, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#c8a256';
+      ctx.beginPath();
+      ctx.arc(128, 128, 14, 0, Math.PI * 2);
+      ctx.fill();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Antique Portrait / Manuscript Texture for Gallery Wall Frames
+    function createSalonFrameArtworkTexture(type, seed) {
+      const w = 256;
+      const h = 320;
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+
+      if (type === 'manuscript') {
+        ctx.fillStyle = '#e8dec8';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#b8a686';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(14, 14, w - 28, h - 28);
+
+        ctx.fillStyle = '#3d332a';
+        for (let y = 44; y < h - 40; y += 12) {
+          const len = 85 + ((y * seed) % 95);
+          ctx.fillRect(36, y, len, 2);
+        }
+      } else {
+        const bgColors = ['#2a241f', '#362c24', '#1f2926', '#3d2a26'];
+        ctx.fillStyle = bgColors[seed % bgColors.length];
+        ctx.fillRect(0, 0, w, h);
+
+        const grad = ctx.createRadialGradient(w / 2, h * 0.42, 15, w / 2, h * 0.45, 130);
+        grad.addColorStop(0, 'rgba(214, 178, 128, 0.45)');
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.fillStyle = '#171514';
+        ctx.beginPath();
+        ctx.ellipse(w / 2, h * 0.86, 74, 68, 0, Math.PI, 0);
+        ctx.fill();
+
+        ctx.fillStyle = '#e5dccb';
+        ctx.beginPath();
+        ctx.moveTo(w / 2 - 22, h * 0.62);
+        ctx.lineTo(w / 2 + 22, h * 0.62);
+        ctx.lineTo(w / 2, h * 0.72);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#d9b38c';
+        ctx.beginPath();
+        ctx.ellipse(w / 2, h * 0.44, 30, 38, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#241a14';
+        ctx.beginPath();
+        ctx.arc(w / 2, h * 0.40, 33, Math.PI, 0);
+        ctx.fill();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Weinbach Gold Fallboard Decal Texture
+    function createWeinbachLogoTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 96;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, 512, 96);
+      ctx.font = 'bold 34px "Cormorant Garamond", Georgia, serif';
+      ctx.fillStyle = '#e5be67';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('W E I N B A C H', 256, 48);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Large Dark-Emerald Archival Typography Poster beside the Shuttered Window (matching image_35ce43.jpg)
+    function createWindowArchivalPosterTexture() {
+      const w = 1024;
+      const h = 1400;
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+
+      // Deep rich emerald-slate backing matching the wall panel in image_35ce43.jpg
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#072a1f');
+      grad.addColorStop(0.5, '#0a3628');
+      grad.addColorStop(1, '#062219');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle antique gold double-hairline border
+      ctx.strokeStyle = 'rgba(214, 189, 132, 0.35)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(36, 36, w - 72, h - 72);
+      ctx.strokeStyle = 'rgba(214, 189, 132, 0.16)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(48, 48, w - 96, h - 96);
+
+      // Monumental Title Header Bar
+      ctx.fillStyle = 'rgba(232, 224, 198, 0.72)';
+      ctx.fillRect(88, 105, 420, 8);
+      ctx.fillStyle = 'rgba(214, 189, 132, 0.45)';
+      ctx.fillRect(88, 126, 290, 4);
+
+      // Two-Column Literary & Historical Chronicle Text Lines
+      const cols = [88, 535];
+      cols.forEach((cx, colIdx) => {
+        let y = 185;
+        for (let block = 0; block < 6; block++) {
+          // Section subheading
+          ctx.fillStyle = 'rgba(228, 214, 175, 0.65)';
+          ctx.fillRect(cx, y, 220 + (block % 2) * 55, 4.5);
+          y += 18;
+
+          // Fine paragraph lines
+          ctx.fillStyle = 'rgba(205, 218, 196, 0.42)';
+          const rowCount = 7 + ((block + colIdx) % 3);
+          for (let r = 0; r < rowCount; r++) {
+            const lineW = 280 + ((r * 31 + block * 17) % 115);
+            ctx.fillRect(cx, y, lineW, 2.4);
+            y += 13;
+          }
+          y += 26;
+        }
+      });
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    // =========================================================================
+    // 3. THREE.JS SCENE, RENDERER & ATMOSPHERIC MUSEUM LIGHTING
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x052017);
+    scene.fog = new THREE.FogExp2(0x052017, 0.014);
+
+    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 60);
+    const START_POS = new THREE.Vector3(0.4, 1.75, 2.75);
+    const START_TARGET = new THREE.Vector3(-0.3, 1.65, -4.8);
+    camera.position.copy(START_POS);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.14;
+    container.appendChild(renderer.domElement);
+
+    // Warm Parquet Bounce + Deep Emerald Ceiling Ambient Fill
+    const hemiLight = new THREE.HemisphereLight(0xdce8df, 0x6b4c2e, 0.68);
+    hemiLight.position.set(0, 4.5, 0);
+    scene.add(hemiLight);
+
+    // =========================================================================
+    // 4. ROOM ARCHITECTURE: EMERALD WALLS, MOLDINGS, VITRINES, TWO-TONE WALL & WINDOW
+    // =========================================================================
+    const ROOM_W = 12.0;
+    const ROOM_D = 10.6;
+    const ROOM_H = 4.6;
+
+    const emeraldWallMat = new THREE.MeshStandardMaterial({
+      color: 0x0b4232,
+      roughness: 0.76,
+      metalness: 0.04,
+    });
+
+    const emeraldCeilingMat = new THREE.MeshStandardMaterial({
+      color: 0x083427,
+      roughness: 0.85,
+    });
+
+    const moldingMat = new THREE.MeshStandardMaterial({
+      color: 0x072c21,
+      roughness: 0.65,
+      metalness: 0.06,
+    });
+
+    // Ornate Geometric Parquet Floor with Specular Varnish Sheen & Dark Walnut Perimeter Border
+    const parquetTex = createOrnateParquetTexture();
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: parquetTex,
+      roughness: 0.28,
+      metalness: 0.1,
+    });
+    const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W - 0.5, ROOM_D - 0.5), floorMat);
+    floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.position.y = 0.002;
+    floorMesh.receiveShadow = true;
+    scene.add(floorMesh);
+
+    const floorBorderMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(ROOM_W, ROOM_D),
+      new THREE.MeshStandardMaterial({ color: 0x3b2210, roughness: 0.32 })
+    );
+    floorBorderMesh.rotation.x = -Math.PI / 2;
+    floorBorderMesh.receiveShadow = true;
+    scene.add(floorBorderMesh);
+
+    // Emerald Green Ceiling + Perimeter Crown Moldings & Baseboards
+    const ceilingMesh = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_D), emeraldCeilingMat);
+    ceilingMesh.rotation.x = Math.PI / 2;
+    ceilingMesh.position.y = ROOM_H;
+    scene.add(ceilingMesh);
+
+    function addPerimeterMoldings() {
+      const halfW = ROOM_W / 2;
+      const halfD = ROOM_D / 2;
+      const beams = [
+        [ROOM_W, 0.14, 0.12, 0, ROOM_H - 0.07, -halfD + 0.06],
+        [ROOM_W, 0.14, 0.12, 0, ROOM_H - 0.07, halfD - 0.06],
+        [0.12, 0.14, ROOM_D, -halfW + 0.06, ROOM_H - 0.07, 0],
+        [0.12, 0.14, ROOM_D, halfW - 0.06, ROOM_H - 0.07, 0],
+        // Baseboards
+        [ROOM_W, 0.16, 0.04, 0, 0.08, -halfD + 0.02],
+        [0.04, 0.16, ROOM_D, -halfW + 0.02, 0.08, 0],
+        [0.04, 0.16, ROOM_D, halfW - 0.02, 0.08, 0],
+      ];
+      beams.forEach(([bw, bh, bd, bx, by, bz]) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), moldingMat);
+        m.position.set(bx, by, bz);
+        scene.add(m);
+      });
+    }
+    addPerimeterMoldings();
+
+    // --- NORTH WALL (Z = -5.3): MAIN EMERALD WALL WITH 2 RECESSED VITRINE NICHES ---
+    const northZ = -ROOM_D / 2;
+    const wallThick = 0.45;
+
+    function addNorthWallBlock(x1, x2, y1, y2) {
+      const w = x2 - x1;
+      const h = y2 - y1;
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, wallThick), emeraldWallMat);
+      mesh.position.set((x1 + x2) / 2, (y1 + y2) / 2, northZ - wallThick / 2);
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+    }
+
+    addNorthWallBlock(-6.0, -1.95, 0, ROOM_H);
+    addNorthWallBlock(-0.80, 3.30, 0, ROOM_H);
+    addNorthWallBlock(4.45, 6.0, 0, ROOM_H);
+    addNorthWallBlock(-1.95, -0.80, 0, 0.85);
+    addNorthWallBlock(-1.95, -0.80, 3.65, ROOM_H);
+    addNorthWallBlock(3.30, 4.45, 0, 0.85);
+    addNorthWallBlock(3.30, 4.45, 3.65, ROOM_H);
+
+    // --- EAST WALL (X = +6.0): SOLID EMERALD WALL ---
+    const eastWall = new THREE.Mesh(new THREE.BoxGeometry(wallThick, ROOM_H, ROOM_D), emeraldWallMat);
+    eastWall.position.set(ROOM_W / 2 + wallThick / 2, ROOM_H / 2, 0);
+    eastWall.receiveShadow = true;
+    scene.add(eastWall);
+
+    // --- WEST WALL (X = -6.0): TWO-TONE CHARCOAL-BLACK UPPER + OLIVE-MOSS LOWER ---
+    const westX = -ROOM_W / 2;
+    const lowerWallH = 1.48;
+    const upperWallH = ROOM_H - lowerWallH;
+
+    const oliveWainscotMat = new THREE.MeshStandardMaterial({
+      color: 0x566b2a,
+      roughness: 0.72,
+      metalness: 0.04,
+    });
+    const charcoalUpperMat = new THREE.MeshStandardMaterial({
+      color: 0x161916,
+      roughness: 0.78,
+      metalness: 0.05,
+    });
+
+    const westLower = new THREE.Mesh(new THREE.BoxGeometry(wallThick, lowerWallH, ROOM_D), oliveWainscotMat);
+    westLower.position.set(westX - wallThick / 2, lowerWallH / 2, 0);
+    westLower.receiveShadow = true;
+    scene.add(westLower);
+
+    const westUpperCharcoal = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.35, 8.6), charcoalUpperMat);
+    westUpperCharcoal.position.set(westX + 0.02, lowerWallH + 1.175, -0.35);
+    westUpperCharcoal.receiveShadow = true;
+    scene.add(westUpperCharcoal);
+
+    const westEmeraldBackdrop = new THREE.Mesh(new THREE.BoxGeometry(wallThick, upperWallH, ROOM_D), emeraldWallMat);
+    westEmeraldBackdrop.position.set(westX - wallThick / 2, lowerWallH + upperWallH / 2, 0);
+    westEmeraldBackdrop.receiveShadow = true;
+    scene.add(westEmeraldBackdrop);
+
+    // --- SOUTH WALL (Z = +5.3): TALL RECESSED SHUTTERED WINDOW + LARGE ARCHIVAL POSTER ---
+    const southZ = ROOM_D / 2;
+    function addSouthWallBlock(x1, x2, y1, y2) {
+      const w = x2 - x1;
+      const h = y2 - y1;
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.75), emeraldWallMat);
+      mesh.position.set((x1 + x2) / 2, (y1 + y2) / 2, southZ + 0.375);
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+    }
+
+    addSouthWallBlock(-6.0, -3.85, 0, ROOM_H);
+    addSouthWallBlock(-2.05, 6.0, 0, ROOM_H);
+    addSouthWallBlock(-3.85, -2.05, 0, 0.72);
+    addSouthWallBlock(-3.85, -2.05, 4.05, ROOM_H);
+
+    // Deep Recessed Window Reveal Jambs, Sill & Paneled White Wooden Shutters
+    const whiteShutterMat = new THREE.MeshStandardMaterial({
+      color: 0xf7f6f2,
+      emissive: 0xe0f2fe,
+      emissiveIntensity: 0.42,
+      roughness: 0.38,
+    });
+    const windowGlowMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+    const windowBacking = new THREE.Mesh(new THREE.PlaneGeometry(1.82, 3.35), windowGlowMat);
+    windowBacking.position.set(-2.95, 2.38, southZ + 0.73);
+    windowBacking.rotation.y = Math.PI;
+    scene.add(windowBacking);
+
+    // Window Sill
+    const windowSill = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.06, 0.82), whiteShutterMat);
+    windowSill.position.set(-2.95, 0.73, southZ + 0.34);
+    scene.add(windowSill);
+
+    // Paneled White Interior Wooden Shutters Folded Open Inward (matching image_35ce43.jpg)
+    function createPaneledShutter(xPos, rotY) {
+      const shutterGroup = new THREE.Group();
+      shutterGroup.position.set(xPos, 2.38, southZ + 0.42);
+      shutterGroup.rotation.y = rotY;
+
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(0.62, 3.24, 0.055), whiteShutterMat);
+      slab.castShadow = true;
+      shutterGroup.add(slab);
+
+      // Raised wooden shutter molding panels
+      [-0.85, 0.75].forEach(py => {
+        const panel = new THREE.Mesh(
+          new THREE.BoxGeometry(0.44, 1.15, 0.075),
+          new THREE.MeshStandardMaterial({ color: 0xefeee9, roughness: 0.42 })
+        );
+        panel.position.y = py;
+        shutterGroup.add(panel);
+      });
+      scene.add(shutterGroup);
+    }
+    createPaneledShutter(-3.66, 0.48);
+    createPaneledShutter(-2.24, -0.48);
+
+    // Large Dark-Emerald Archival Typography Poster to the Left of the Window (matching image_35ce43.jpg)
+    const archivalPosterMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.78, 2.68),
+      new THREE.MeshStandardMaterial({
+        map: createWindowArchivalPosterTexture(),
+        roughness: 0.58,
+        metalness: 0.06,
+      })
+    );
+    archivalPosterMesh.position.set(-4.92, 2.28, southZ - 0.015);
+    archivalPosterMesh.rotation.y = Math.PI;
+    scene.add(archivalPosterMesh);
+
+    // =========================================================================
+    // 5. HIGH-CRAFT 3D FURNITURE & ARTIFACTS (SCULPTED ROCOCO CHAIRS & SAMOVAR)
+    // =========================================================================
+    const interactiveMeshes = [];
+
+    function registerExhibitMesh(mesh, exhibitId) {
+      mesh.userData.exhibitId = exhibitId;
+      interactiveMeshes.push(mesh);
+    }
+
+    registerExhibitMesh(archivalPosterMesh, 'window-poster');
+
+    // Shared High-Craft Materials
+    const mahoganyMat = new THREE.MeshStandardMaterial({
+      color: 0x4e2115,
+      roughness: 0.22,
+      metalness: 0.14,
+    });
+    const carvedWalnutMat = new THREE.MeshStandardMaterial({
+      color: 0x5c2c18,
+      roughness: 0.28,
+      metalness: 0.12,
+    });
+    const darkEbonyWalnutMat = new THREE.MeshStandardMaterial({
+      color: 0x1b120e,
+      roughness: 0.30,
+      metalness: 0.16,
+    });
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: 0xdcb35c,
+      roughness: 0.20,
+      metalness: 0.90,
+    });
+
+    const tapestryTexSet = createAubussonTapestryTextures();
+    const aubussonDamaskMat = new THREE.MeshStandardMaterial({
+      map: tapestryTexSet.map,
+      bumpMap: tapestryTexSet.bumpMap,
+      bumpScale: 0.008,
+      roughness: 0.68,
+      metalness: 0.02,
+    });
+
+    // -------------------------------------------------------------------------
+    // SCULPTURAL LOUIS XV / ROCOCO ARMCHAIR BUILDER (Curve-Based Cabriole & Cartouche)
+    // -------------------------------------------------------------------------
+    function createCabrioleLegMesh(material, height = 0.41, topRadius = 0.032) {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, height, 0),
+        new THREE.Vector3(0.028, height * 0.72, 0.028), // Outward carved knee
+        new THREE.Vector3(-0.012, height * 0.32, -0.012), // S-curve ankle
+        new THREE.Vector3(0.016, 0.025, 0.016), // Scrolled pied-de-biche foot
+        new THREE.Vector3(0.022, 0, 0.022),
+      ]);
+      const geo = new THREE.TubeGeometry(curve, 18, topRadius * 0.72, 10, false);
+      const mesh = new THREE.Mesh(geo, material);
+      mesh.castShadow = true;
+
+      // Carved acanthus knee cap & scrolled foot pad
+      const knee = new THREE.Mesh(new THREE.SphereGeometry(topRadius * 1.15, 10, 8), material);
+      knee.scale.set(1.1, 1.35, 1.1);
+      knee.position.set(0.022, height * 0.76, 0.022);
+      mesh.add(knee);
+
+      const footScroll = new THREE.Mesh(new THREE.SphereGeometry(topRadius * 0.85, 10, 8), material);
+      footScroll.position.set(0.022, 0.022, 0.022);
+      mesh.add(footScroll);
+
+      return mesh;
+    }
+
+    function createLouisXVChair(x, z, rotY, exhibitId) {
+      const chair = new THREE.Group();
+      chair.position.set(x, 0, z);
+      chair.rotation.y = rotY;
+
+      // 1. Serpentine / Bow-Front Carved Seat Rail Frame
+      const seatShape = new THREE.Shape();
+      seatShape.moveTo(-0.31, -0.24);
+      seatShape.quadraticCurveTo(0, -0.28, 0.31, -0.24);
+      seatShape.quadraticCurveTo(0.35, 0, 0.30, 0.25);
+      seatShape.quadraticCurveTo(0, 0.31, -0.30, 0.25);
+      seatShape.quadraticCurveTo(-0.35, 0, -0.31, -0.24);
+
+      const railGeo = new THREE.ExtrudeGeometry(seatShape, {
+        depth: 0.055,
+        bevelEnabled: true,
+        bevelSegments: 3,
+        steps: 1,
+        bevelSize: 0.012,
+        bevelThickness: 0.012,
+      });
+      railGeo.rotateX(Math.PI / 2);
+      const railMesh = new THREE.Mesh(railGeo, carvedWalnutMat);
+      railMesh.position.y = 0.43;
+      railMesh.castShadow = true;
+      chair.add(railMesh);
+
+      // 2. Plush Domed Aubusson Tapestry Seat Cushion
+      const cushionGeo = new THREE.ExtrudeGeometry(seatShape, {
+        depth: 0.075,
+        bevelEnabled: true,
+        bevelSegments: 5,
+        steps: 1,
+        bevelSize: 0.028,
+        bevelThickness: 0.032,
+      });
+      cushionGeo.rotateX(Math.PI / 2);
+      const seatCushion = new THREE.Mesh(cushionGeo, aubussonDamaskMat);
+      seatCushion.position.y = 0.505;
+      seatCushion.scale.set(0.96, 1, 0.96);
+      seatCushion.castShadow = true;
+      seatCushion.receiveShadow = true;
+      chair.add(seatCushion);
+
+      // 3. Four S-Curved Cabriole Legs
+      const legConfigs = [
+        [-0.28, 0.23, 0.2],
+        [0.28, 0.23, -1.7],
+        [-0.27, -0.22, 1.5],
+        [0.27, -0.22, 3.0],
+      ];
+      legConfigs.forEach(([lx, lz, lRot]) => {
+        const leg = createCabrioleLegMesh(carvedWalnutMat, 0.41, 0.03);
+        leg.position.set(lx, 0, lz);
+        leg.rotation.y = lRot;
+        chair.add(leg);
+      });
+
+      // 4. Sculpted Rococo Cartouche / Shield Backrest Frame & Padded Tapestry Medallion
+      const backGroup = new THREE.Group();
+      backGroup.position.set(0, 0.48, -0.24);
+      backGroup.rotation.x = -0.14;
+
+      const backShape = new THREE.Shape();
+      backShape.moveTo(-0.23, 0.05);
+      backShape.bezierCurveTo(-0.31, 0.22, -0.29, 0.46, -0.11, 0.54);
+      backShape.quadraticCurveTo(0, 0.59, 0.11, 0.54); // Arched Rococo crest
+      backShape.bezierCurveTo(0.29, 0.46, 0.31, 0.22, 0.23, 0.05);
+      backShape.quadraticCurveTo(0, 0.02, -0.23, 0.05);
+
+      // Carved Walnut Back Frame
+      const backFrameGeo = new THREE.ExtrudeGeometry(backShape, {
+        depth: 0.045,
+        bevelEnabled: true,
+        bevelSegments: 4,
+        steps: 1,
+        bevelSize: 0.018,
+        bevelThickness: 0.016,
+      });
+      const backFrame = new THREE.Mesh(backFrameGeo, carvedWalnutMat);
+      backFrame.position.z = -0.022;
+      backFrame.castShadow = true;
+      backGroup.add(backFrame);
+
+      // Carved Floral Crest Finial at Top Center of Backrest
+      const crest = new THREE.Mesh(new THREE.DodecahedronGeometry(0.038, 1), carvedWalnutMat);
+      crest.scale.set(1.5, 0.85, 0.7);
+      crest.position.set(0, 0.585, 0);
+      backGroup.add(crest);
+
+      // Upholstered Aubusson Back Cushion Inset
+      const backPadGeo = new THREE.ExtrudeGeometry(backShape, {
+        depth: 0.052,
+        bevelEnabled: true,
+        bevelSegments: 4,
+        steps: 1,
+        bevelSize: 0.022,
+        bevelThickness: 0.024,
+      });
+      const backPad = new THREE.Mesh(backPadGeo, aubussonDamaskMat);
+      backPad.scale.set(0.87, 0.87, 1);
+      backPad.position.set(0, 0.038, -0.012);
+      backPad.castShadow = true;
+      backGroup.add(backPad);
+
+      // Side Stile Posts connecting backrest to seat rail
+      [-0.21, 0.21].forEach(sx => {
+        const stile = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.14, 10), carvedWalnutMat);
+        stile.position.set(sx, 0.03, 0);
+        backGroup.add(stile);
+      });
+
+      chair.add(backGroup);
+
+      // 5. Sweeping Curved Rococo Armrests with Upholstered Manchettes (Arm Pads)
+      [-1, 1].forEach(side => {
+        const armCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.26, 0.72, -0.24),
+          new THREE.Vector3(side * 0.33, 0.69, -0.05),
+          new THREE.Vector3(side * 0.32, 0.66, 0.16),
+          new THREE.Vector3(side * 0.29, 0.45, 0.21),
+        ]);
+        const armTube = new THREE.Mesh(
+          new THREE.TubeGeometry(armCurve, 18, 0.021, 10, false),
+          carvedWalnutMat
+        );
+        armTube.castShadow = true;
+        chair.add(armTube);
+
+        // Upholstered Floral Manchette Arm Pad
+        const padCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.29, 0.715, -0.14),
+          new THREE.Vector3(side * 0.325, 0.695, -0.02),
+          new THREE.Vector3(side * 0.32, 0.675, 0.10),
+        ]);
+        const armPad = new THREE.Mesh(
+          new THREE.TubeGeometry(padCurve, 12, 0.029, 10, false),
+          aubussonDamaskMat
+        );
+        armPad.scale.set(1.25, 0.75, 1);
+        chair.add(armPad);
+      });
+
+      // Invisible unified click box for snappy selection
+      const hitBox = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.08, 0.68), new THREE.MeshBasicMaterial({ visible: false }));
+      hitBox.position.y = 0.54;
+      registerExhibitMesh(hitBox, exhibitId);
+      chair.add(hitBox);
+
+      scene.add(chair);
+      return chair;
+    }
+
+    // Sculptural Louis XV / Rococo Settee / Loveseat (for the Gallery Wall Corner)
+    function createLouisXVSettee(x, z, rotY, exhibitId) {
+      const settee = new THREE.Group();
+      settee.position.set(x, 0, z);
+      settee.rotation.y = rotY;
+
+      const wHalf = 0.68;
+      const seatShape = new THREE.Shape();
+      seatShape.moveTo(-wHalf, -0.25);
+      seatShape.quadraticCurveTo(0, -0.29, wHalf, -0.25);
+      seatShape.quadraticCurveTo(wHalf + 0.05, 0, wHalf - 0.02, 0.26);
+      seatShape.quadraticCurveTo(0, 0.32, -wHalf + 0.02, 0.26);
+      seatShape.quadraticCurveTo(-wHalf - 0.05, 0, -wHalf, -0.25);
+
+      const railGeo = new THREE.ExtrudeGeometry(seatShape, {
+        depth: 0.055,
+        bevelEnabled: true,
+        bevelSegments: 3,
+        steps: 1,
+        bevelSize: 0.012,
+        bevelThickness: 0.012,
+      });
+      railGeo.rotateX(Math.PI / 2);
+      const railMesh = new THREE.Mesh(railGeo, carvedWalnutMat);
+      railMesh.position.y = 0.43;
+      railMesh.castShadow = true;
+      settee.add(railMesh);
+
+      const cushionGeo = new THREE.ExtrudeGeometry(seatShape, {
+        depth: 0.075,
+        bevelEnabled: true,
+        bevelSegments: 5,
+        steps: 1,
+        bevelSize: 0.028,
+        bevelThickness: 0.032,
+      });
+      cushionGeo.rotateX(Math.PI / 2);
+      const seatCushion = new THREE.Mesh(cushionGeo, aubussonDamaskMat);
+      seatCushion.position.y = 0.505;
+      seatCushion.scale.set(0.97, 1, 0.96);
+      seatCushion.castShadow = true;
+      seatCushion.receiveShadow = true;
+      settee.add(seatCushion);
+
+      // 6 Cabriole Legs (3 Front, 3 Back)
+      [
+        [-0.63, 0.24, 0.2], [0, 0.27, 0], [0.63, 0.24, -1.7],
+        [-0.62, -0.23, 1.5], [0, -0.25, 3.1], [0.62, -0.23, 3.0],
+      ].forEach(([lx, lz, lRot]) => {
+        const leg = createCabrioleLegMesh(carvedWalnutMat, 0.41, 0.03);
+        leg.position.set(lx, 0, lz);
+        leg.rotation.y = lRot;
+        settee.add(leg);
+      });
+
+      // Double-Arch Camelback Rococo Backrest
+      const backGroup = new THREE.Group();
+      backGroup.position.set(0, 0.48, -0.25);
+      backGroup.rotation.x = -0.13;
+
+      const backShape = new THREE.Shape();
+      backShape.moveTo(-0.62, 0.05);
+      backShape.bezierCurveTo(-0.68, 0.24, -0.64, 0.48, -0.34, 0.55);
+      backShape.quadraticCurveTo(-0.16, 0.58, 0, 0.50);
+      backShape.quadraticCurveTo(0.16, 0.58, 0.34, 0.55);
+      backShape.bezierCurveTo(0.64, 0.48, 0.68, 0.24, 0.62, 0.05);
+      backShape.quadraticCurveTo(0, 0.02, -0.62, 0.05);
+
+      const backFrameGeo = new THREE.ExtrudeGeometry(backShape, {
+        depth: 0.045,
+        bevelEnabled: true,
+        bevelSegments: 4,
+        steps: 1,
+        bevelSize: 0.018,
+        bevelThickness: 0.016,
+      });
+      const backFrame = new THREE.Mesh(backFrameGeo, carvedWalnutMat);
+      backFrame.position.z = -0.022;
+      backFrame.castShadow = true;
+      backGroup.add(backFrame);
+
+      const backPadGeo = new THREE.ExtrudeGeometry(backShape, {
+        depth: 0.052,
+        bevelEnabled: true,
+        bevelSegments: 4,
+        steps: 1,
+        bevelSize: 0.022,
+        bevelThickness: 0.024,
+      });
+      const backPad = new THREE.Mesh(backPadGeo, aubussonDamaskMat);
+      backPad.scale.set(0.92, 0.87, 1);
+      backPad.position.set(0, 0.038, -0.012);
+      backGroup.add(backPad);
+
+      settee.add(backGroup);
+
+      // Sweeping Rococo Armrests
+      [-1, 1].forEach(side => {
+        const armCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.63, 0.72, -0.25),
+          new THREE.Vector3(side * 0.70, 0.69, -0.05),
+          new THREE.Vector3(side * 0.69, 0.66, 0.17),
+          new THREE.Vector3(side * 0.65, 0.45, 0.22),
+        ]);
+        const armTube = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 18, 0.022, 10, false), carvedWalnutMat);
+        armTube.castShadow = true;
+        settee.add(armTube);
+      });
+
+      const hitBox = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.08, 0.72), new THREE.MeshBasicMaterial({ visible: false }));
+      hitBox.position.y = 0.54;
+      registerExhibitMesh(hitBox, exhibitId);
+      settee.add(hitBox);
+
+      scene.add(settee);
+    }
+
+    // -------------------------------------------------------------------------
+    // A. WEINBACH GRAND PIANO + BENCH + GLASS VASE WITH WHITE ROSES (NORTH-LEFT)
+    // -------------------------------------------------------------------------
+    function buildWeinbachGrandPiano() {
+      const pianoGroup = new THREE.Group();
+      pianoGroup.position.set(-3.45, 0, -4.15);
+      pianoGroup.rotation.y = 0.04;
+
+      const rimShape = new THREE.Shape();
+      rimShape.moveTo(-1.15, -0.68);
+      rimShape.lineTo(1.15, -0.68);
+      rimShape.lineTo(1.15, 0.15);
+      rimShape.bezierCurveTo(1.15, 0.72, 0.45, 0.88, -0.15, 0.65);
+      rimShape.bezierCurveTo(-0.65, 0.46, -1.15, 0.55, -1.15, 0.05);
+      rimShape.closePath();
+
+      const bodyGeo = new THREE.ExtrudeGeometry(rimShape, {
+        depth: 0.26,
+        bevelEnabled: true,
+        bevelSegments: 3,
+        steps: 1,
+        bevelSize: 0.015,
+        bevelThickness: 0.015,
+      });
+      bodyGeo.rotateX(Math.PI / 2);
+      const bodyMesh = new THREE.Mesh(bodyGeo, mahoganyMat);
+      bodyMesh.position.y = 0.98;
+      bodyMesh.castShadow = true;
+      bodyMesh.receiveShadow = true;
+      pianoGroup.add(bodyMesh);
+
+      const soundboard = new THREE.Mesh(
+        new THREE.BoxGeometry(2.1, 0.02, 1.15),
+        new THREE.MeshStandardMaterial({ color: 0xb98d44, metalness: 0.55, roughness: 0.35 })
+      );
+      soundboard.position.set(0, 0.95, -0.05);
+      pianoGroup.add(soundboard);
+
+      const lidMesh = new THREE.Mesh(bodyGeo, mahoganyMat);
+      lidMesh.position.set(-0.02, 1.03, -0.02);
+      lidMesh.rotation.z = -0.34;
+      lidMesh.castShadow = true;
+      pianoGroup.add(lidMesh);
+
+      const propStick = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.86, 12), mahoganyMat);
+      propStick.position.set(0.84, 1.38, -0.35);
+      propStick.rotation.z = 0.16;
+      pianoGroup.add(propStick);
+
+      const keybed = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.08, 0.28), mahoganyMat);
+      keybed.position.set(0, 0.74, 0.68);
+      keybed.castShadow = true;
+      pianoGroup.add(keybed);
+
+      const whiteKeys = new THREE.Mesh(
+        new THREE.BoxGeometry(2.08, 0.03, 0.16),
+        new THREE.MeshStandardMaterial({ color: 0xfaf7f0, roughness: 0.25 })
+      );
+      whiteKeys.position.set(0, 0.79, 0.72);
+      pianoGroup.add(whiteKeys);
+
+      const blackKeyMat = new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.3 });
+      for (let k = -24; k <= 24; k++) {
+        const mod = ((k % 7) + 7) % 7;
+        if (mod === 2 || mod === 6) continue;
+        const bk = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.024, 0.095), blackKeyMat);
+        bk.position.set(k * 0.041, 0.81, 0.685);
+        pianoGroup.add(bk);
+      }
+
+      const fallboard = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.11, 0.04), mahoganyMat);
+      fallboard.position.set(0, 0.85, 0.63);
+      pianoGroup.add(fallboard);
+
+      const logoPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.62, 0.11),
+        new THREE.MeshBasicMaterial({ map: createWeinbachLogoTexture(), transparent: true })
+      );
+      logoPlane.position.set(0, 0.85, 0.652);
+      pianoGroup.add(logoPlane);
+
+      const legPositions = [
+        [-0.98, 0.36, 0.56],
+        [0.98, 0.36, 0.56],
+        [-0.45, 0.36, -0.52],
+      ];
+      for (const [lx, ly, lz] of legPositions) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.042, 0.72, 4), mahoganyMat);
+        leg.position.set(lx, ly, lz);
+        leg.rotation.y = Math.PI / 4;
+        leg.castShadow = true;
+        pianoGroup.add(leg);
+
+        const caster = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.042, 0.04, 12), brassMat);
+        caster.position.set(lx, 0.02, lz);
+        pianoGroup.add(caster);
+      }
+
+      const lyre = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.62, 0.06), mahoganyMat);
+      lyre.position.set(0, 0.38, 0.42);
+      pianoGroup.add(lyre);
+
+      [-0.06, 0, 0.06].forEach(px => {
+        const pedal = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.018, 0.12), brassMat);
+        pedal.position.set(px, 0.09, 0.48);
+        pianoGroup.add(pedal);
+      });
+
+      const benchGroup = new THREE.Group();
+      benchGroup.position.set(0, 0, 1.08);
+      const cushion = new THREE.Mesh(
+        new THREE.BoxGeometry(0.86, 0.09, 0.42),
+        new THREE.MeshStandardMaterial({ color: 0x181818, roughness: 0.42 })
+      );
+      cushion.position.y = 0.51;
+      cushion.castShadow = true;
+      benchGroup.add(cushion);
+
+      [[-0.36, 0.16], [0.36, 0.16], [-0.36, -0.16], [0.36, -0.16]].forEach(([bx, bz]) => {
+        const bLeg = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.48, 0.055), darkEbonyWalnutMat);
+        bLeg.position.set(bx, 0.24, bz);
+        bLeg.castShadow = true;
+        benchGroup.add(bLeg);
+      });
+      pianoGroup.add(benchGroup);
+
+      // Cut-Glass Vase with White & Cream Roses sitting on the piano
+      const vaseGroup = new THREE.Group();
+      vaseGroup.position.set(-0.08, 1.02, 0.42);
+      const glassVase = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.075, 0.055, 0.24, 18),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xdff2ea,
+          roughness: 0.1,
+          transmission: 0.75,
+          transparent: true,
+          opacity: 0.85,
+        })
+      );
+      glassVase.position.y = 0.12;
+      vaseGroup.add(glassVase);
+
+      const foliageMat = new THREE.MeshStandardMaterial({ color: 0x2d4a26, roughness: 0.7 });
+      const roseWhiteMat = new THREE.MeshStandardMaterial({ color: 0xfaf6eb, roughness: 0.45 });
+      const roseCreamMat = new THREE.MeshStandardMaterial({ color: 0xf2dfc1, roughness: 0.45 });
+
+      for (let f = 0; f < 16; f++) {
+        const angle = (f / 16) * Math.PI * 2;
+        const rad = 0.04 + (f % 3) * 0.045;
+        const h = 0.26 + (f % 4) * 0.045;
+
+        const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), foliageMat);
+        leaf.scale.set(1.3, 0.5, 0.8);
+        leaf.position.set(Math.cos(angle) * rad, h - 0.03, Math.sin(angle) * rad);
+        vaseGroup.add(leaf);
+
+        const rose = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.042, 1),
+          f % 2 === 0 ? roseWhiteMat : roseCreamMat
+        );
+        rose.position.set(Math.cos(angle) * (rad * 1.15), h, Math.sin(angle) * (rad * 1.15));
+        vaseGroup.add(rose);
+      }
+      pianoGroup.add(vaseGroup);
+
+      const hitBox = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.75, 1.7), new THREE.MeshBasicMaterial({ visible: false }));
+      hitBox.position.set(0, 0.88, 0.2);
+      registerExhibitMesh(hitBox, 'weinbach-piano');
+      pianoGroup.add(hitBox);
+
+      scene.add(pianoGroup);
+    }
+    buildWeinbachGrandPiano();
+
+    // -------------------------------------------------------------------------
+    // B. TWO RECESSED ILLUMINATED WALL VITRINES (PORCELAIN & MINIATURES)
+    // -------------------------------------------------------------------------
+    function buildRecessedVitrine(centerX, exhibitId, isRightVitrine = false) {
+      const vitrineGroup = new THREE.Group();
+      const vW = 1.15;
+      const vH = 2.80;
+      const vY = 0.85 + vH / 2;
+      const recessDepth = 0.36;
+
+      const backMat = new THREE.MeshStandardMaterial({ color: 0x0d4f3c, roughness: 0.65 });
+      const backPanel = new THREE.Mesh(new THREE.PlaneGeometry(vW, vH), backMat);
+      backPanel.position.set(centerX, vY, northZ - recessDepth);
+      vitrineGroup.add(backPanel);
+
+      const sideGeo = new THREE.PlaneGeometry(recessDepth, vH);
+      const leftReveal = new THREE.Mesh(sideGeo, backMat);
+      leftReveal.position.set(centerX - vW / 2, vY, northZ - recessDepth / 2);
+      leftReveal.rotation.y = Math.PI / 2;
+      vitrineGroup.add(leftReveal);
+
+      const rightReveal = new THREE.Mesh(sideGeo, backMat);
+      rightReveal.position.set(centerX + vW / 2, vY, northZ - recessDepth / 2);
+      rightReveal.rotation.y = -Math.PI / 2;
+      vitrineGroup.add(rightReveal);
+
+      const shelf = new THREE.Mesh(
+        new THREE.BoxGeometry(vW, 0.05, recessDepth),
+        new THREE.MeshStandardMaterial({ color: 0xf2efe9, roughness: 0.75 })
+      );
+      shelf.position.set(centerX, 0.875, northZ - recessDepth / 2);
+      vitrineGroup.add(shelf);
+
+      const glassPane = new THREE.Mesh(
+        new THREE.PlaneGeometry(vW, vH),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xe6f4ef,
+          roughness: 0.08,
+          metalness: 0.05,
+          transparent: true,
+          opacity: 0.16,
+          reflectivity: 0.9,
+        })
+      );
+      glassPane.position.set(centerX, vY, northZ - 0.02);
+      vitrineGroup.add(glassPane);
+
+      const internalSpot = new THREE.PointLight(0xffe4b5, 3.6, 4.4, 1.5);
+      internalSpot.position.set(centerX, 3.45, northZ - 0.16);
+      scene.add(internalSpot);
+
+      if (!isRightVitrine) {
+        const plateCoords = [
+          [-0.22, 2.95, 0.14],
+          [0.24, 2.86, 0.13],
+          [-0.26, 2.38, 0.17],
+          [0.25, 2.28, 0.18],
+          [0.02, 2.55, 0.09],
+        ];
+        plateCoords.forEach(([ox, py, rad], idx) => {
+          const plate = new THREE.Mesh(
+            new THREE.CylinderGeometry(rad, rad * 0.7, 0.025, 24),
+            new THREE.MeshStandardMaterial({
+              map: createPorcelainPlateTexture(idx),
+              roughness: 0.18,
+              metalness: 0.08,
+            })
+          );
+          plate.rotation.x = Math.PI / 2;
+          plate.position.set(centerX + ox, py, northZ - recessDepth + 0.02);
+          vitrineGroup.add(plate);
+        });
+
+        const porcelainMat = new THREE.MeshStandardMaterial({ color: 0xf7f5f0, roughness: 0.18 });
+        const teapotBody = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 16), porcelainMat);
+        teapotBody.scale.set(1, 1.25, 1);
+        teapotBody.position.set(centerX - 0.28, 1.03, northZ - 0.18);
+        vitrineGroup.add(teapotBody);
+
+        const sugarBowl = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 14), porcelainMat);
+        sugarBowl.position.set(centerX - 0.05, 0.98, northZ - 0.18);
+        vitrineGroup.add(sugarBowl);
+
+        const teacup = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.032, 0.06, 16), porcelainMat);
+        teacup.position.set(centerX + 0.16, 0.94, northZ - 0.16);
+        vitrineGroup.add(teacup);
+      } else {
+        const mini1 = new THREE.Mesh(
+          new THREE.BoxGeometry(0.24, 0.30, 0.03),
+          new THREE.MeshStandardMaterial({ color: 0xc57d3b, roughness: 0.35 })
+        );
+        mini1.position.set(centerX - 0.24, 2.88, northZ - recessDepth + 0.025);
+        vitrineGroup.add(mini1);
+
+        const plate = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.16, 0.12, 0.025, 24),
+          new THREE.MeshStandardMaterial({ map: createPorcelainPlateTexture(2), roughness: 0.2 })
+        );
+        plate.rotation.x = Math.PI / 2;
+        plate.position.set(centerX - 0.22, 2.25, northZ - recessDepth + 0.02);
+        vitrineGroup.add(plate);
+
+        const bookGroup = new THREE.Group();
+        bookGroup.position.set(centerX + 0.18, 1.95, northZ - 0.18);
+        bookGroup.rotation.x = 0.45;
+        const pageMat = new THREE.MeshStandardMaterial({ color: 0xefe6d4, roughness: 0.65 });
+        const leftPage = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.02, 0.28), pageMat);
+        leftPage.position.x = -0.11;
+        leftPage.rotation.z = -0.14;
+        const rightPage = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.02, 0.28), pageMat);
+        rightPage.position.x = 0.11;
+        rightPage.rotation.z = 0.14;
+        bookGroup.add(leftPage, rightPage);
+        vitrineGroup.add(bookGroup);
+
+        const urn = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.08, 0.11, 0.26, 18),
+          new THREE.MeshStandardMaterial({ color: 0x263834, roughness: 0.35, metalness: 0.4 })
+        );
+        urn.position.set(centerX + 0.26, 1.03, northZ - 0.18);
+        vitrineGroup.add(urn);
+      }
+
+      const hitBox = new THREE.Mesh(new THREE.BoxGeometry(vW, vH, 0.45), new THREE.MeshBasicMaterial({ visible: false }));
+      hitBox.position.set(centerX, vY, northZ - 0.15);
+      registerExhibitMesh(hitBox, exhibitId);
+      vitrineGroup.add(hitBox);
+
+      scene.add(vitrineGroup);
+    }
+
+    buildRecessedVitrine(-1.375, 'porcelain-vitrine', false);
+    buildRecessedVitrine(3.875, 'artifacts-vitrine', true);
+
+    // -------------------------------------------------------------------------
+    // C. LARGE HISTORICAL STREET MURAL + TAPESTRY TABLE + MARIGOLD URN + 2 ROCOCO CHAIRS
+    // -------------------------------------------------------------------------
+    function buildMuralAndSeatingGroup() {
+      const muralMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.72, 2.80),
+        new THREE.MeshStandardMaterial({
+          map: createHistoricalMuralTexture(),
+          roughness: 0.65,
+          metalness: 0.04,
+        })
+      );
+      muralMesh.position.set(1.25, 2.25, northZ + 0.015);
+      registerExhibitMesh(muralMesh, 'historical-mural');
+      scene.add(muralMesh);
+
+      // Center Round Carved Wooden Side Table Draped with Patterned Tapestry Shawl
+      const tableGroup = new THREE.Group();
+      tableGroup.position.set(1.22, 0, -4.45);
+
+      const tabletop = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.045, 28), carvedWalnutMat);
+      tabletop.position.y = 0.78;
+      tabletop.castShadow = true;
+      tableGroup.add(tabletop);
+
+      const shawlMat = new THREE.MeshStandardMaterial({
+        map: createTapestryShawlTexture(),
+        roughness: 0.82,
+        side: THREE.DoubleSide,
+      });
+      const shawlTop = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.47, 0.02, 28), shawlMat);
+      shawlTop.position.y = 0.805;
+      tableGroup.add(shawlTop);
+
+      [-0.45, 0.45].forEach(sx => {
+        const drape = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.74, 0.64), shawlMat);
+        drape.position.set(sx, 0.43, 0);
+        drape.rotation.z = sx > 0 ? -0.05 : 0.05;
+        drape.castShadow = true;
+        tableGroup.add(drape);
+      });
+
+      // 4 S-Curved Cabriole Table Legs & Cross Stretcher
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2 + Math.PI / 4;
+        const leg = createCabrioleLegMesh(carvedWalnutMat, 0.76, 0.026);
+        leg.position.set(Math.cos(a) * 0.34, 0, Math.sin(a) * 0.34);
+        leg.rotation.y = a;
+        tableGroup.add(leg);
+      }
+      const stretcher1 = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.024, 0.03), carvedWalnutMat);
+      stretcher1.position.y = 0.22;
+      stretcher1.rotation.y = Math.PI / 4;
+      const stretcher2 = stretcher1.clone();
+      stretcher2.rotation.y = -Math.PI / 4;
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 12), carvedWalnutMat);
+      finial.position.y = 0.25;
+      tableGroup.add(stretcher1, stretcher2, finial);
+
+      // Dark Ornate Urn / Planter overflowing with Warm Orange & Yellow Flowers
+      const urnMat = new THREE.MeshStandardMaterial({ color: 0x202624, roughness: 0.38, metalness: 0.55 });
+      const planterBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.13, 0.22, 20), urnMat);
+      planterBowl.position.y = 0.94;
+      planterBowl.castShadow = true;
+      tableGroup.add(planterBowl);
+
+      const planterFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 0.09, 16), urnMat);
+      planterFoot.position.y = 0.83;
+      tableGroup.add(planterFoot);
+
+      const orangeFlowerMat = new THREE.MeshStandardMaterial({ color: 0xe67324, roughness: 0.55 });
+      const yellowFlowerMat = new THREE.MeshStandardMaterial({ color: 0xf2b938, roughness: 0.55 });
+      const greenLeafMat = new THREE.MeshStandardMaterial({ color: 0x38522b, roughness: 0.7 });
+
+      for (let b = 0; b < 34; b++) {
+        const theta = (b / 34) * Math.PI * 2 * 2.5;
+        const r = 0.05 + (b % 5) * 0.048;
+        const y = 1.06 + Math.cos(r * 5) * 0.11;
+        const blossom = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.036, 0),
+          b % 3 === 0 ? greenLeafMat : (b % 2 === 0 ? orangeFlowerMat : yellowFlowerMat)
+        );
+        blossom.position.set(Math.cos(theta) * r, y, Math.sin(theta) * r);
+        tableGroup.add(blossom);
+      }
+
+      registerExhibitMesh(tabletop, 'historical-mural');
+      scene.add(tableGroup);
+
+      // Two High-Craft Rococo Louis XV Armchairs flanking the table
+      createLouisXVChair(0.20, -4.40, 0.22, 'historical-mural');
+      createLouisXVChair(2.28, -4.40, -0.22, 'historical-mural');
+    }
+
+    buildMuralAndSeatingGroup();
+
+    // -------------------------------------------------------------------------
+    // D. WEST GALLERY WALL: 14 SALON-HUNG FRAMES, ROCOCO SETTEE, CHAIRS & OIL LAMP
+    // -------------------------------------------------------------------------
+    function buildWestGalleryWallEnsemble() {
+      const framesLayout = [
+        [-3.65, 2.75, 0.42, 0.52, 0x2b241d, 'portrait', 1],
+        [-3.55, 2.08, 0.36, 0.46, 0xc89d4c, 'manuscript', 2],
+        [-3.02, 2.28, 0.38, 0.34, 0x1e2421, 'portrait', 3],
+        [-2.95, 2.95, 0.34, 0.44, 0x3a2a1d, 'manuscript', 4],
+        [-2.25, 2.15, 0.46, 0.42, 0x1a1c19, 'portrait', 5],
+        [-2.15, 2.85, 0.42, 0.54, 0x4a3520, 'manuscript', 6],
+        [-1.35, 3.15, 0.54, 0.68, 0x6e4e2a, 'manuscript', 7],
+        [-1.30, 2.22, 0.64, 0.68, 0x292622, 'manuscript', 8],
+        [-0.45, 2.98, 0.48, 0.56, 0x3b2c1e, 'portrait', 9],
+        [-0.40, 2.18, 0.44, 0.48, 0x4a2f22, 'portrait', 10],
+        [0.35, 2.30, 0.38, 0.42, 0x22201e, 'portrait', 11],
+        [0.42, 3.12, 0.28, 0.52, 0x8c6838, 'manuscript', 12],
+        [1.08, 2.16, 0.40, 0.46, 0xd4b88c, 'manuscript', 13],
+        [1.15, 2.74, 0.36, 0.42, 0xb8682b, 'portrait', 14],
+      ];
+
+      framesLayout.forEach(([fz, fy, fw, fh, fColor, artType, seed]) => {
+        const frameGroup = new THREE.Group();
+        frameGroup.position.set(westX + 0.065, fy, fz);
+        frameGroup.rotation.y = Math.PI / 2;
+
+        const outerFrame = new THREE.Mesh(
+          new THREE.BoxGeometry(fw + 0.06, fh + 0.06, 0.035),
+          new THREE.MeshStandardMaterial({ color: fColor, roughness: 0.38, metalness: 0.45 })
+        );
+        outerFrame.castShadow = true;
+        frameGroup.add(outerFrame);
+
+        const artPlane = new THREE.Mesh(
+          new THREE.PlaneGeometry(fw, fh),
+          new THREE.MeshStandardMaterial({
+            map: createSalonFrameArtworkTexture(artType, seed),
+            roughness: 0.55,
+          })
+        );
+        artPlane.position.z = 0.02;
+        frameGroup.add(artPlane);
+
+        registerExhibitMesh(outerFrame, 'gallery-wall');
+        registerExhibitMesh(artPlane, 'gallery-wall');
+        scene.add(frameGroup);
+      });
+
+      // High-Craft Rococo Floral Settee / Loveseat in the South-West Corner
+      createLouisXVSettee(-4.88, 3.15, Math.PI / 2 + 0.16, 'gallery-wall');
+
+      // Two High-Craft Rococo Armchairs flanking the Golden-Ochre Draped Lamp Table
+      createLouisXVChair(-5.15, 1.88, Math.PI / 2 + 0.22, 'gallery-wall');
+      createLouisXVChair(-5.15, 0.42, Math.PI / 2 - 0.24, 'gallery-wall');
+
+      const lampTableGroup = new THREE.Group();
+      lampTableGroup.position.set(-5.25, 0, 1.15);
+
+      const ochreClothMat = new THREE.MeshStandardMaterial({
+        color: 0xc29338,
+        roughness: 0.78,
+      });
+      const drapedTable = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.78, 24), ochreClothMat);
+      drapedTable.position.y = 0.39;
+      drapedTable.castShadow = true;
+      lampTableGroup.add(drapedTable);
+
+      // Tall Antique Brass Oil / Kerosene Lamp with Glass Chimney & Warm Flame Glow
+      const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.11, 0.14, 18), brassMat);
+      lampBase.position.y = 0.85;
+      lampTableGroup.add(lampBase);
+
+      const lampStem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.24, 14), brassMat);
+      lampStem.position.y = 1.02;
+      lampTableGroup.add(lampStem);
+
+      const oilFont = new THREE.Mesh(new THREE.SphereGeometry(0.095, 18, 14), brassMat);
+      oilFont.scale.set(1, 0.75, 1);
+      oilFont.position.y = 1.16;
+      lampTableGroup.add(oilFont);
+
+      const glassChimney = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.038, 0.052, 0.32, 16),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xffffff,
+          roughness: 0.08,
+          transmission: 0.85,
+          transparent: true,
+          opacity: 0.75,
+        })
+      );
+      glassChimney.position.y = 1.38;
+      lampTableGroup.add(glassChimney);
+
+      const lampGlow = new THREE.PointLight(0xffb74d, 1.8, 3.8, 1.8);
+      lampGlow.position.set(0, 1.32, 0);
+      lampTableGroup.add(lampGlow);
+
+      registerExhibitMesh(oilFont, 'gallery-wall');
+      scene.add(lampTableGroup);
+    }
+    buildWestGalleryWallEnsemble();
+
+    // -------------------------------------------------------------------------
+    // E. SOUTH WINDOW WALL: ORNATE CARVED DARK EBONY CONSOLE TABLE & BRASS SAMOVAR
+    // -------------------------------------------------------------------------
+    function buildSamovarConsoleEnsemble() {
+      const samovarGroup = new THREE.Group();
+      samovarGroup.position.set(-2.95, 0, 4.38);
+
+      // 1. Moulded Dark Ebony-Walnut Console Tabletop with Beveled Edge
+      const tableTop = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.055, 0.80), darkEbonyWalnutMat);
+      tableTop.position.y = 0.83;
+      tableTop.castShadow = true;
+      tableTop.receiveShadow = true;
+      samovarGroup.add(tableTop);
+
+      const subTop = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.03, 0.72), darkEbonyWalnutMat);
+      subTop.position.y = 0.795;
+      samovarGroup.add(subTop);
+
+      // 2. Ornate Carved Scalloped Apron Frieze with Rosette Medallions
+      const frontApron = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.13, 0.045), darkEbonyWalnutMat);
+      frontApron.position.set(0, 0.725, -0.32);
+      frontApron.castShadow = true;
+      samovarGroup.add(frontApron);
+
+      const backApron = frontApron.clone();
+      backApron.position.z = 0.32;
+      samovarGroup.add(backApron);
+
+      [-0.42, 0, 0.42].forEach(rx => {
+        const rosette = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 10), darkEbonyWalnutMat);
+        rosette.scale.set(1.3, 1.1, 0.5);
+        rosette.position.set(rx, 0.725, -0.345);
+        samovarGroup.add(rosette);
+      });
+
+      // 3. Four Intricately Carved Spiral-Fluted Cabriole Legs + Lower Stretcher Shelf
+      [[-0.64, -0.31], [0.64, -0.31], [-0.64, 0.31], [0.64, 0.31]].forEach(([lx, lz]) => {
+        const leg = createCabrioleLegMesh(darkEbonyWalnutMat, 0.78, 0.042);
+        leg.position.set(lx, 0, lz);
+        leg.rotation.y = Math.atan2(lx, lz);
+        samovarGroup.add(leg);
+
+        // Carved spiral ring collars on each leg
+        [0.24, 0.52].forEach(ry => {
+          const collar = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.012, 8, 16), darkEbonyWalnutMat);
+          collar.rotation.x = Math.PI / 2;
+          collar.position.set(lx, ry, lz);
+          samovarGroup.add(collar);
+        });
+      });
+
+      // Lower Curved Stretcher Shelf
+      const lowerShelf = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.03, 0.52), darkEbonyWalnutMat);
+      lowerShelf.position.y = 0.22;
+      lowerShelf.castShadow = true;
+      samovarGroup.add(lowerShelf);
+
+      // 4. Hammered Antique Brass Samovar on Brass Tray + Matching Drip Bowl (matching image_35ce43.jpg)
+      const tray = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.018, 0.44), brassMat);
+      tray.position.set(-0.08, 0.867, 0);
+      tray.castShadow = true;
+      samovarGroup.add(tray);
+
+      // Lathe-Turned Classical Brass Samovar Body
+      const samovarPoints = [
+        new THREE.Vector2(0.00, 0.00),
+        new THREE.Vector2(0.11, 0.00),
+        new THREE.Vector2(0.11, 0.04),
+        new THREE.Vector2(0.055, 0.09), // Narrow pedestal waist
+        new THREE.Vector2(0.13, 0.17),
+        new THREE.Vector2(0.165, 0.28), // Swelling classical urn belly
+        new THREE.Vector2(0.145, 0.38),
+        new THREE.Vector2(0.105, 0.43), // Neck
+        new THREE.Vector2(0.125, 0.46), // Stepped lid rim
+        new THREE.Vector2(0.055, 0.51), // Chimney crown
+        new THREE.Vector2(0.068, 0.54),
+        new THREE.Vector2(0.00, 0.54),
+      ];
+      const samovarGeo = new THREE.LatheGeometry(samovarPoints, 32);
+      const samovarBody = new THREE.Mesh(samovarGeo, brassMat);
+      samovarBody.position.set(-0.18, 0.876, 0);
+      samovarBody.castShadow = true;
+      samovarGroup.add(samovarBody);
+
+      // Curved Brass Carrying Handles on Samovar Sides
+      [-1, 1].forEach(side => {
+        const handleCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-0.18, 1.24, side * 0.14),
+          new THREE.Vector3(-0.18, 1.26, side * 0.22),
+          new THREE.Vector3(-0.18, 1.14, side * 0.22),
+          new THREE.Vector3(-0.18, 1.12, side * 0.15),
+        ]);
+        const handle = new THREE.Mesh(new THREE.TubeGeometry(handleCurve, 14, 0.011, 8, false), brassMat);
+        samovarGroup.add(handle);
+      });
+
+      // Ornate Spigot / Tap & T-Handle Key extending toward the Drip Bowl
+      const spigot = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.012, 0.13, 12), brassMat);
+      spigot.rotation.z = Math.PI / 2;
+      spigot.position.set(-0.01, 1.05, 0);
+      samovarGroup.add(spigot);
+
+      const tapNozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.008, 0.045, 10), brassMat);
+      tapNozzle.position.set(0.045, 1.03, 0);
+      samovarGroup.add(tapNozzle);
+
+      const tapKey = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.014, 0.014), brassMat);
+      tapKey.position.set(0.01, 1.08, 0);
+      samovarGroup.add(tapKey);
+
+      // Matching Lathe-Turned Brass Drip Bowl sitting on the tray beneath the spigot
+      const bowlPoints = [
+        new THREE.Vector2(0.00, 0.00),
+        new THREE.Vector2(0.055, 0.00),
+        new THREE.Vector2(0.075, 0.03),
+        new THREE.Vector2(0.095, 0.075),
+        new THREE.Vector2(0.088, 0.075),
+        new THREE.Vector2(0.068, 0.032),
+        new THREE.Vector2(0.00, 0.025),
+      ];
+      const dripBowl = new THREE.Mesh(new THREE.LatheGeometry(bowlPoints, 24), brassMat);
+      dripBowl.position.set(0.07, 0.876, 0);
+      dripBowl.castShadow = true;
+      samovarGroup.add(dripBowl);
+
+      const hitBox = new THREE.Mesh(new THREE.BoxGeometry(1.65, 1.55, 0.95), new THREE.MeshBasicMaterial({ visible: false }));
+      hitBox.position.y = 0.78;
+      registerExhibitMesh(hitBox, 'brass-samovar');
+      samovarGroup.add(hitBox);
+
+      scene.add(samovarGroup);
+    }
+    buildSamovarConsoleEnsemble();
+
+    // =========================================================================
+    // 6. MUSEUM SPOTLIGHTS, DAYLIGHT & FLOATING DUST MOTES IN WINDOW BEAM
+    // =========================================================================
+    function addSalonSpotlight(pos, targetPos, color = 0xffe8c2, intensity = 15) {
+      const fixture = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.08, 0.22, 12),
+        new THREE.MeshStandardMaterial({ color: 0x161817, metalness: 0.7, roughness: 0.3 })
+      );
+      fixture.position.copy(pos);
+      fixture.lookAt(targetPos);
+      fixture.rotateX(Math.PI / 2);
+      scene.add(fixture);
+
+      const spot = new THREE.SpotLight(color, intensity, 14, Math.PI / 4.8, 0.62, 1.35);
+      spot.position.copy(pos);
+      spot.target.position.copy(targetPos);
+      scene.add(spot);
+      scene.add(spot.target);
+    }
+
+    addSalonSpotlight(new THREE.Vector3(-3.3, 4.42, -2.6), new THREE.Vector3(-3.45, 1.1, -4.15), 0xffdfa8, 17);
+    addSalonSpotlight(new THREE.Vector3(1.25, 4.42, -2.5), new THREE.Vector3(1.25, 1.9, -4.85), 0xffe6bd, 19);
+    addSalonSpotlight(new THREE.Vector3(-3.6, 4.42, -1.2), new THREE.Vector3(-5.85, 2.2, -1.3), 0xffe2b0, 16);
+
+    // Cool-Warm Natural Daylight Streaming from the Tall Shuttered Window across the Samovar & Floor
+    const windowDaylight = new THREE.SpotLight(0xf3f8ff, 30, 17, Math.PI / 3.2, 0.55, 1.05);
+    windowDaylight.position.set(-2.95, 3.25, 5.55);
+    windowDaylight.target.position.set(-2.25, 0.4, 0.4);
+    windowDaylight.castShadow = true;
+    windowDaylight.shadow.mapSize.width = 1024;
+    windowDaylight.shadow.mapSize.height = 1024;
+    scene.add(windowDaylight);
+    scene.add(windowDaylight.target);
+
+    // Subtle Floating Dust Motes in the Window Daylight Shaft
+    const moteCount = 90;
+    const motePositions = new Float32Array(moteCount * 3);
+    for (let i = 0; i < moteCount; i++) {
+      motePositions[i * 3] = -3.9 + Math.random() * 2.2;
+      motePositions[i * 3 + 1] = 0.7 + Math.random() * 2.9;
+      motePositions[i * 3 + 2] = 1.6 + Math.random() * 3.4;
+    }
+    const moteGeo = new THREE.BufferGeometry();
+    moteGeo.setAttribute('position', new THREE.BufferAttribute(motePositions, 3));
+    const moteMat = new THREE.PointsMaterial({
+      color: 0xfff8e7,
+      size: 0.022,
+      transparent: true,
+      opacity: 0.42,
+    });
+    const dustMotes = new THREE.Points(moteGeo, moteMat);
+    scene.add(dustMotes);
+
+    // =========================================================================
+    // 7. AMBIENT PROCEDURAL SALON PIANO AUDIO (WEB AUDIO API — NO EXTERNAL URLS)
+    // =========================================================================
+    let audioCtx = null;
+    let isAudioPlaying = false;
+    let pianoTimer = null;
+
+    // Gentle Impressionist / Romantic salon piano arpeggio frequencies (F# minor / A major)
+    const SALON_NOTES = [
+      185.00, 220.00, 277.18, 329.63, 415.30, 329.63, 277.18, 220.00,
+      164.81, 246.94, 329.63, 369.99, 440.00, 369.99, 329.63, 246.94,
+      146.83, 220.00, 277.18, 329.63, 415.30, 329.63, 277.18, 220.00,
+      138.59, 207.65, 277.18, 311.13, 369.99, 311.13, 277.18, 207.65
+    ];
+    let noteStep = 0;
+
+    function playSoftPianoNote(freq) {
+      if (!audioCtx || !isAudioPlaying) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const harmonic = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+
+      harmonic.type = 'triangle';
+      harmonic.frequency.setValueAtTime(freq * 2, now);
+
+      const harmGain = audioCtx.createGain();
+      harmGain.gain.setValueAtTime(0.08, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.045, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.6);
+
+      osc.connect(gain);
+      harmonic.connect(harmGain);
+      harmGain.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start(now);
+      harmonic.start(now);
+      osc.stop(now + 2.7);
+      harmonic.stop(now + 2.7);
+    }
+
+    document.getElementById('audio-toggle-btn').addEventListener('click', () => {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      isAudioPlaying = !isAudioPlaying;
+
+      document.getElementById('icon-muted').classList.toggle('hidden', isAudioPlaying);
+      document.getElementById('icon-unmuted').classList.toggle('hidden', !isAudioPlaying);
+
+      if (isAudioPlaying) {
+        playSoftPianoNote(SALON_NOTES[noteStep % SALON_NOTES.length]);
+        noteStep++;
+        pianoTimer = setInterval(() => {
+          playSoftPianoNote(SALON_NOTES[noteStep % SALON_NOTES.length]);
+          noteStep++;
+        }, 680);
+      } else if (pianoTimer) {
+        clearInterval(pianoTimer);
+        pianoTimer = null;
+      }
+    });
+
+    // =========================================================================
+    // 8. CAMERA NAVIGATION, ZOOM TOGGLE & GUIDED PLAQUE UI
+    // =========================================================================
+    let yaw = 0;
+    let pitch = 0;
+    let isDragging = false;
+    let pointerDownPos = { x: 0, y: 0 };
+    let lastPointerPos = { x: 0, y: 0 };
+
+    let isZoomedIn = false;
+    let targetFov = 56;
+
+    let isAutoTouring = false;
+    const goalCamPos = START_POS.clone();
+    const goalLookTarget = START_TARGET.clone();
+    const currentLookTarget = START_TARGET.clone();
+
+    function syncAnglesFromLookTarget(pos, target) {
+      const dir = new THREE.Vector3().subVectors(target, pos).normalize();
+      pitch = Math.asin(THREE.MathUtils.clamp(dir.y, -0.82, 0.82));
+      yaw = Math.atan2(-dir.x, -dir.z);
+    }
+    syncAnglesFromLookTarget(camera.position, START_TARGET);
+
+    // Top-Right Magnifier Zoom Toggle
+    document.getElementById('zoom-toggle-btn').addEventListener('click', () => {
+      isZoomedIn = !isZoomedIn;
+      targetFov = isZoomedIn ? 32 : 56;
+      document.getElementById('icon-zoom-in').classList.toggle('hidden', isZoomedIn);
+      document.getElementById('icon-zoom-out').classList.toggle('hidden', !isZoomedIn);
+    });
+
+    // Keyboard & Mobile D-Pad Walk Controls
+    const keys = { w: false, a: false, s: false, d: false, ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false };
+    const touchMove = { forward: false, backward: false, left: false, right: false };
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key in keys) keys[e.key] = true;
+      const lower = e.key.toLowerCase();
+      if (lower in keys) keys[lower] = true;
+      if (e.key === 'Escape') closeDrawer();
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key in keys) keys[e.key] = false;
+      const lower = e.key.toLowerCase();
+      if (lower in keys) keys[lower] = false;
+    });
+
+    document.querySelectorAll('.dpad-btn').forEach((btn) => {
+      const dir = btn.dataset.dir;
+      const start = (e) => { e.preventDefault(); touchMove[dir] = true; isAutoTouring = false; };
+      const end = (e) => { e.preventDefault(); touchMove[dir] = false; };
+      btn.addEventListener('touchstart', start, { passive: false });
+      btn.addEventListener('touchend', end);
+      btn.addEventListener('mousedown', start);
+      btn.addEventListener('mouseup', end);
+      btn.addEventListener('mouseleave', end);
+    });
+
+    function clampRoomBoundaries(pos) {
+      pos.x = THREE.MathUtils.clamp(pos.x, -4.35, 4.95);
+      pos.z = THREE.MathUtils.clamp(pos.z, -3.15, 3.65);
+    }
+
+    // Raycast Interaction & Guided Tour Pills
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+    const hoverIndicator = document.getElementById('hover-indicator');
+    const hoverLabel = document.getElementById('hover-label');
+    const drawer = document.getElementById('exhibit-drawer');
+    const pillsContainer = document.getElementById('exhibit-pills');
+    let activeExhibitIndex = -1;
+
+    EXHIBITS.forEach((ex, idx) => {
+      const pill = document.createElement('button');
+      pill.className = 'exhibit-pill px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition text-emerald-100/80 hover:text-white hover:bg-white/10';
+      pill.textContent = ex.shortTitle;
+      pill.addEventListener('click', () => focusExhibit(idx));
+      pillsContainer.appendChild(pill);
+    });
+
+    function updatePillHighlight() {
+      document.querySelectorAll('.exhibit-pill').forEach((pill, idx) => {
+        if (idx === activeExhibitIndex) {
+          pill.className = 'exhibit-pill px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition bg-amber-300 text-emerald-950 shadow-sm';
+          pill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        } else {
+          pill.className = 'exhibit-pill px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition text-emerald-100/80 hover:text-white hover:bg-white/10';
+        }
+      });
+    }
+
+    function openDrawer(exhibit) {
+      document.getElementById('drawer-category').textContent = exhibit.category;
+      document.getElementById('drawer-index').textContent = `${exhibit.indexLabel} / 0${EXHIBITS.length}`;
+      document.getElementById('drawer-title').textContent = exhibit.title;
+      document.getElementById('drawer-artist').textContent = exhibit.artist;
+      document.getElementById('drawer-meta').textContent = `${exhibit.year} • ${exhibit.medium}`;
+      document.getElementById('drawer-description').textContent = exhibit.description;
+
+      drawer.classList.remove('translate-x-[120%]', 'opacity-0', 'pointer-events-none');
+      drawer.classList.add('translate-x-0', 'opacity-100', 'pointer-events-auto');
+    }
+
+    function closeDrawer() {
+      drawer.classList.add('translate-x-[120%]', 'opacity-0', 'pointer-events-none');
+      drawer.classList.remove('translate-x-0', 'opacity-100', 'pointer-events-auto');
+    }
+
+    function focusExhibit(index) {
+      const wrapped = (index + EXHIBITS.length) % EXHIBITS.length;
+      activeExhibitIndex = wrapped;
+      const ex = EXHIBITS[wrapped];
+
+      goalCamPos.copy(ex.cameraPos);
+      goalLookTarget.copy(ex.cameraTarget);
+      isAutoTouring = true;
+
+      openDrawer(ex);
+      updatePillHighlight();
+    }
+
+    document.getElementById('close-drawer-btn').addEventListener('click', closeDrawer);
+    document.getElementById('prev-exhibit-btn').addEventListener('click', () => {
+      focusExhibit(activeExhibitIndex <= 0 ? EXHIBITS.length - 1 : activeExhibitIndex - 1);
+    });
+    document.getElementById('next-exhibit-btn').addEventListener('click', () => {
+      focusExhibit(activeExhibitIndex + 1);
+    });
+    document.getElementById('drawer-prev-btn').addEventListener('click', () => {
+      focusExhibit(activeExhibitIndex <= 0 ? EXHIBITS.length - 1 : activeExhibitIndex - 1);
+    });
+    document.getElementById('drawer-next-btn').addEventListener('click', () => {
+      focusExhibit(activeExhibitIndex + 1);
+    });
+    document.getElementById('reset-view-btn').addEventListener('click', () => {
+      activeExhibitIndex = -1;
+      updatePillHighlight();
+      closeDrawer();
+      goalCamPos.copy(START_POS);
+      goalLookTarget.copy(START_TARGET);
+      isAutoTouring = true;
+    });
+
+    // Pointer Drag & Raycast Selection
+    const domElement = renderer.domElement;
+    domElement.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+      lastPointerPos = { x: e.clientX, y: e.clientY };
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+      if (isDragging) {
+        const dx = e.clientX - lastPointerPos.x;
+        const dy = e.clientY - lastPointerPos.y;
+        lastPointerPos = { x: e.clientX, y: e.clientY };
+
+        if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 4) {
+          isAutoTouring = false;
+          const sens = isZoomedIn ? 0.0018 : 0.0032;
+          yaw -= dx * sens;
+          pitch = THREE.MathUtils.clamp(pitch - dy * sens, -0.75, 0.75);
+        }
+      }
+
+      raycaster.setFromCamera(pointerNDC, camera);
+      const hits = raycaster.intersectObjects(interactiveMeshes, false);
+      if (hits.length > 0 && hits[0].distance < 15) {
+        const exId = hits[0].object.userData.exhibitId;
+        const exhibit = EXHIBITS.find(item => item.id === exId);
+        hoverLabel.textContent = exhibit ? exhibit.title : 'Inspect Exhibit';
+        hoverIndicator.style.left = `${e.clientX}px`;
+        hoverIndicator.style.top = `${e.clientY}px`;
+        hoverIndicator.classList.remove('hidden');
+        domElement.style.cursor = 'pointer';
+      } else {
+        hoverIndicator.classList.add('hidden');
+        domElement.style.cursor = isDragging ? 'grabbing' : 'grab';
+      }
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (!isDragging) return;
+      isDragging = false;
+      const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+
+      if (moveDist < 6) {
+        pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+        pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+        const hits = raycaster.intersectObjects(interactiveMeshes, false);
+        if (hits.length > 0 && hits[0].distance < 15) {
+          const exId = hits[0].object.userData.exhibitId;
+          const foundIdx = EXHIBITS.findIndex(item => item.id === exId);
+          if (foundIdx !== -1) {
+            focusExhibit(foundIdx);
+          }
+        }
+      }
+    });
+
+    // =========================================================================
+    // 9. RESIZE & ANIMATION LOOP
+    // =========================================================================
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      // Smooth optical zoom interpolation
+      if (Math.abs(camera.fov - targetFov) > 0.05) {
+        camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-8 * dt));
+        camera.updateProjectionMatrix();
+      }
+
+      // First-Person Walk
+      const forwardInput = (keys.w || keys.ArrowUp || touchMove.forward ? 1 : 0) -
+                           (keys.s || keys.ArrowDown || touchMove.backward ? 1 : 0);
+      const strafeInput  = (keys.d || keys.ArrowRight || touchMove.right ? 1 : 0) -
+                           (keys.a || keys.ArrowLeft || touchMove.left ? 1 : 0);
+
+      if (forwardInput !== 0 || strafeInput !== 0) {
+        isAutoTouring = false;
+        const speed = 3.4 * dt;
+        const forwardVec = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+        const rightVec = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+
+        camera.position.addScaledVector(forwardVec, forwardInput * speed);
+        camera.position.addScaledVector(rightVec, strafeInput * speed);
+        camera.position.y = 1.75;
+        clampRoomBoundaries(camera.position);
+      }
+
+      // Smooth Guided Tour vs. Free Look
+      if (isAutoTouring) {
+        const lerpAlpha = 1 - Math.exp(-3.8 * dt);
+        camera.position.lerp(goalCamPos, lerpAlpha);
+        currentLookTarget.lerp(goalLookTarget, lerpAlpha);
+        camera.lookAt(currentLookTarget);
+        syncAnglesFromLookTarget(camera.position, currentLookTarget);
+
+        if (camera.position.distanceTo(goalCamPos) < 0.02 && currentLookTarget.distanceTo(goalLookTarget) < 0.02) {
+          isAutoTouring = false;
+        }
+      } else {
+        const lookDir = new THREE.Vector3(
+          -Math.sin(yaw) * Math.cos(pitch),
+          Math.sin(pitch),
+          -Math.cos(yaw) * Math.cos(pitch)
+        );
+        currentLookTarget.copy(camera.position).add(lookDir);
+        camera.lookAt(currentLookTarget);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // Animate dust motes gently inside render loop
+    const origRender = renderer.render.bind(renderer);
+    renderer.render = function(sc, cam) {
+      const t = performance.now() * 0.00035;
+      dustMotes.position.y = Math.sin(t) * 0.06;
+      dustMotes.position.x = Math.cos(t * 0.8) * 0.04;
+      origRender(sc, cam);
+    };
+
+    window.addEventListener('load', () => {
+      const loader = document.getElementById('loading-screen');
+      setTimeout(() => {
+        loader.classList.add('opacity-0', 'pointer-events-none');
+        setTimeout(() => loader.remove(), 750);
+      }, 350);
+      animate();
+    });
+  </script>
+</body>
+</html>
